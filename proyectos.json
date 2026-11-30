@@ -111,16 +111,18 @@
         "rol": "Instalación sanitaria",
         "ruta": "TABLERO/CDC_IS_CL.dwg",
         "proceso": "san",
-        "cargado": "2026-11-25T14:31:58.221Z",
-        "tam": 327205
+        "cargado": "2026-11-30T14:49:43.161Z",
+        "tam": 327205,
+        "mtime": "2026-11-25T14:01:06.000Z"
       },
       {
         "rol": "Plano de estructura y pases en losa",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/02_ESTRUCTURA/01_ESTRUCTURA/DWG/CDC 3187_ES.dwg",
         "proceso": "es",
-        "cargado": "2026-11-25T15:59:46.581Z",
-        "tam": 1471408,
-        "auto": true
+        "cargado": "2026-11-30T14:50:20.213Z",
+        "tam": 1491899,
+        "auto": true,
+        "mtime": "2026-11-30T14:46:53.000Z"
       }
     ]
   }
