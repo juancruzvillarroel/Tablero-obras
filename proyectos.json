@@ -77,17 +77,18 @@
       {
         "rol": "Modelo de estructura",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/02_ESTRUCTURA/LIB_3D_ESTRUCTURA.skp",
-        "cargado": "2026-11-27T12:48:09.050Z",
-        "tam": 1219456,
+        "cargado": "2026-12-01T18:08:45.311Z",
+        "tam": 1219952,
         "proceso": "skp",
-        "mtime": "2026-11-27T12:47:02.008Z"
+        "mtime": "2026-12-01T17:38:18.683Z"
       },
       {
         "rol": "Albañilería",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/04_ALBAÑILERÍA/01_MUROS/DWG/LIB_ALB_MUROS.dwg",
-        "cargado": "2026-11-20T17:34:30.408Z",
-        "tam": 746546,
-        "proceso": "alb"
+        "cargado": "2026-12-01T18:08:33.237Z",
+        "tam": 753043,
+        "proceso": "alb",
+        "mtime": "2026-11-24T11:24:49.000Z"
       }
     ],
     "alb": "lib/alb/albanileria.json"
