@@ -90,6 +90,12 @@
         "tam": 753043,
         "proceso": "alb",
         "mtime": "2026-11-24T11:24:49.000Z"
+      },
+      {
+        "rol": "Instalación Sanitaria",
+        "ruta": "TABLERO/LIB_IS_CL.dwg",
+        "pendiente": true,
+        "cargado": "2026-12-02T19:01:40.121Z"
       }
     ],
     "alb": "lib/alb/albanileria.json"
