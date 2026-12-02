@@ -466,6 +466,8 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
 { const b = $('#archBoton'), m = $('#archMenu');
   const EN_LA_COMPU = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), BASE = EN_LA_COMPU ? '' : 'http://localhost:5180';
   let A = PROY.archivos || [], local = false, sinServidor = false, trabajo = null, sondeo = null, opciones = [], agregando = null, info = {};
+  // Revincular un archivo que se movió de carpeta: { i, lista, q, enviando }
+  let revinc = null;
   const CARGA = Date.now();
   const fecha = s => s ? new Date(s).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') : '—';
   const EST = { 'al dia': ['', 'Al día'], cambio: ['cambio', 'Cambió después de cargarlo: el tablero no tiene esos cambios'], falta: ['falta', 'No está en la carpeta'], pendiente: ['', 'Agregado: falta procesarlo para verlo en el modelo'] };
@@ -502,6 +504,30 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
         <input type="text" id="archRolOtro" class="arch-buscar" placeholder="Qué es (ej.: Instalación eléctrica)"${agregando.proceso === '' ? '' : ' hidden'}>
         <button type="button" class="arch-act" id="archConfirmar"${agregando.proceso === '?' ? ' disabled' : ''}>${agregando.archivo ? 'Subir' : 'Agregar'} ${esc(sel.nombre)}</button>` : ''}</div>`;
   }
+  function panelRevinc(i) {
+    if (!revinc || revinc.i !== i) return '';
+    if (!local) return sinTablero();
+    const a = A[i], q = revinc.q.trim().toLowerCase();
+    const lista = (revinc.lista || []).filter(f => !q || (f.nombre + ' ' + f.carpeta).toLowerCase().includes(q)).slice(0, 60);
+    return `<div class="arch-agregar"><div class="arch-agr-cab"><b>¿Dónde está ahora ${esc(a.nombre)}?</b><button type="button" class="arch-x" id="archCerrarRev" aria-label="Cancelar">✕</button></div>
+      <span class="arch-pie" style="margin:0">Elegí el archivo en la carpeta de la obra. No se vuelve a convertir: el modelo queda igual. Si además cambió, después tocá Actualizar.</span>
+      <input type="search" id="archBuscarRev" class="arch-buscar" placeholder="Buscar por nombre o carpeta" value="${esc(revinc.q)}" aria-label="Buscar archivo">
+      <div class="arch-lista" role="listbox" aria-label="Archivos de la carpeta">${revinc.enviando ? '<div class="arch-prog"><span class="giro" aria-hidden="true"></span><span>Revinculando y publicando…</span></div>' : revinc.lista ? (lista.length ? lista.map(f => `<button type="button" role="option" aria-selected="false" data-revinc-ruta="${esc(f.ruta)}"><span class="nom">${esc(f.nombre)}${f.mismoNombre ? ' <span style="color:#7fd18b">· mismo nombre</span>' : ''}</span><span class="carp">${esc(f.carpeta || 'carpeta de la obra')} · ${fecha(f.modificado)}</span></button>`).join('') : '<p class="arch-pie">No hay archivos ' + esc(a.nombre.slice(a.nombre.lastIndexOf('.'))) + ' en la carpeta de la obra.</p>') : '<p class="arch-pie">Buscando en la carpeta…</p>'}</div></div>`;
+  }
+  async function abrirRevinc(i) {
+    revinc = { i, lista: null, q: '' }; agregando = null; pintarMenu();
+    if (!local) return;
+    try { const j = await (await fetch(BASE + '/api/movido?proyecto=' + encodeURIComponent(PROY.id) + '&indice=' + i, { cache: 'no-store' })).json(); if (revinc && revinc.i === i) { revinc.lista = j.archivos || []; pintarMenu(); } } catch (e) { if (revinc) { revinc.lista = []; pintarMenu(); } }
+  }
+  async function revincular(i, ruta) {
+    const a = A[i]; revinc = { ...(revinc || { q: '', lista: [] }), i, enviando: true }; pintarMenu();
+    const j = await pedir('/api/revincular', { indice: i, ruta });
+    revinc = null;
+    if (!j || !j.ok) { pintarMenu(); return; }
+    const pub = j.publicado ? 'La página online se actualiza en uno o dos minutos.' : 'No se publicó en la página online' + (j.motivo ? ': ' + j.motivo : '') + '.';
+    alert(`${a.nombre} quedó vinculado a ${j.ahora}.${j.cambio ? '\n\nEl archivo cambió después de cargarlo: tocá Actualizar para traer esos cambios al modelo.' : ''}\n\n${pub}`);
+    if (EN_LA_COMPU) location.reload(); else revisar();
+  }
   function pintarMenu() {
     const enCurso = trabajo && !trabajo.fin;
     m.innerHTML = `<div class="arch-cab"><h3>Archivos de la obra</h3><button type="button" class="arch-plus" id="archMas" title="Subir un archivo" aria-label="Subir un archivo"${enCurso ? ' disabled' : ''}>+</button></div>` + (A.length ? A.map((a, i) => {
@@ -515,11 +541,17 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
         const titulo = !local ? 'Para actualizar hace falta el tablero andando en tu compu' : a.estado === 'cambio' ? 'Cargar la versión nueva del archivo' : 'Volver a cargar el archivo aunque no se haya detectado un cambio';
         accion += `<button type="button" class="arch-act${a.estado === 'cambio' ? '' : ' secundario'}" data-actualizar="${i}"${enCurso ? ' disabled' : ''}${!local ? ' aria-disabled="true"' : ''} title="${esc(titulo)}">Actualizar</button>`;
       }
+      // Se movió o se renombró: se lo vuelve a apuntar a donde está ahora (si el tablero lo encontró, con un clic)
+      if (a.estado === 'falta' && !(esto && !trabajo.fin)) {
+        const dis = (enCurso || (revinc && revinc.enviando)) ? ' disabled' : '';
+        if (local && a.movido) accion += `<button type="button" class="arch-act" data-revinc-ya="${i}"${dis} title="${esc('Apuntarlo a ' + (a.movido.carpeta || 'la carpeta de la obra'))}">Revincular</button>`;
+        accion += `<button type="button" class="arch-act${local && a.movido ? ' secundario' : ''}" data-revinc="${i}"${dis}${!local ? ' aria-disabled="true"' : ''} title="Buscar dónde está ahora el archivo">${local && a.movido ? 'Otro…' : 'Revincular…'}</button>`;
+      }
       const motivo = !local ? 'Para quitar archivos hace falta el tablero andando en tu compu' : a.noQuitar || 'Quitarlo del tablero (el archivo en OneDrive no se borra)';
       const tacho = `<button type="button" class="arch-tacho" data-quitar="${i}"${!local || enCurso || a.noQuitar ? ' aria-disabled="true"' : ''} title="${esc(motivo)}" aria-label="Quitar ${esc(a.nombre)}">${TACHO}</button>`;
       return `<div class="arch-item"><span class="arch-tit"><span class="rol">${esc(a.rol)}</span>${tacho}</span><span class="nom">${esc(a.nombre)}</span><span class="carp">${esc(a.carpeta)}${a.leido ? ' · leído desde ' + esc(a.leido) : ''}</span>
         <span class="fechas"><span>Modificado <b>${a.modificado ? fecha(a.modificado) : '—'}</b></span><span>Cargado <b>${fecha(a.cargado)}</b></span></span>
-        <span class="arch-fila"><span class="arch-estado ${cl}">${tx}</span>${accion}</span>${a.auto ? '<span class="carp">Se actualiza solo cuando cambia en OneDrive, si el tablero está andando en alguna compu.</span>' : ''}${(a.parecidos || []).map(p => `<span class="carp">En la carpeta hay <b style="color:#ddd">${esc(p.nombre)}</b> (modificado ${fecha(p.modificado)}), quizás una copia de OneDrive.</span>`).join('')}</div>`;
+        <span class="arch-fila"><span class="arch-estado ${cl}">${a.estado === 'falta' ? 'No está donde se cargó' : tx}</span>${accion}</span>${a.estado === 'falta' && local && a.movido ? `<span class="carp">Lo encontré en <b style="color:#ddd">${esc(a.movido.carpeta || 'la carpeta de la obra')}</b> (modificado ${fecha(a.movido.modificado)}): parece que se movió.</span>` : ''}${panelRevinc(i)}${a.auto ? '<span class="carp">Se actualiza solo cuando cambia en OneDrive, si el tablero está andando en alguna compu.</span>' : ''}${(a.parecidos || []).map(p => `<span class="carp">En la carpeta hay <b style="color:#ddd">${esc(p.nombre)}</b> (modificado ${fecha(p.modificado)}), quizás una copia de OneDrive.</span>`).join('')}</div>`;
     }).join('') : '<p class="arch-pie">Sin archivos registrados.</p>') +
       panelAgregar() + (!local && !agregando && sinServidor && EN_LA_COMPU ? sinTablero() : '') +
       `<p class="arch-pie">${local ? `Fechas revisadas recién en ${EN_LA_COMPU ? 'esta compu' : 'tu compu (' + esc(info.compu || '') + ')'}. Subir, actualizar y quitar guardan un respaldo: si algo falla, queda todo como estaba. Quitar saca el archivo del tablero; el archivo en OneDrive no se borra.` : `Fechas revisadas al armar el tablero${ARMADO ? ', el ' + fecha(ARMADO) : ''}.`}</p>`;
@@ -529,6 +561,12 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
       if (x.getAttribute('aria-disabled') === 'true') { if (!local) { agregando = { q: '', lista: null, sel: null }; pintarMenu(); } else alert(x.title); return; }
       quitarArchivo(+x.dataset.quitar);
     });
+    m.querySelectorAll('[data-revinc]').forEach(x => x.onclick = () => { const i = +x.dataset.revinc; if (revinc && revinc.i === i) { revinc = null; pintarMenu(); } else abrirRevinc(i); });
+    m.querySelectorAll('[data-revinc-ya]').forEach(x => x.onclick = () => { const i = +x.dataset.revincYa; revincular(i, A[i].movido.ruta); });
+    m.querySelectorAll('[data-revinc-ruta]').forEach(x => x.onclick = () => { const i = revinc.i, f = revinc.lista.find(f => f.ruta === x.dataset.revincRuta); if (confirm(`¿Vincular ${A[i].nombre} a ${f.nombre} (${f.carpeta || 'carpeta de la obra'})?`)) revincular(i, f.ruta); });
+    const cRev = m.querySelector('#archCerrarRev'); if (cRev) cRev.onclick = () => { revinc = null; pintarMenu(); };
+    const bRev = m.querySelector('#archBuscarRev');
+    if (bRev) bRev.oninput = () => { revinc.q = bRev.value; const pos = bRev.selectionStart; pintarMenu(); const nb = m.querySelector('#archBuscarRev'); nb.focus(); nb.setSelectionRange(pos, pos); };
     const mas = m.querySelector('#archMas'); if (mas) mas.onclick = () => agregando ? (agregando = null, pintarMenu()) : abrirAgregar();
     const rec = m.querySelector('#archRecargar'); if (rec) rec.onclick = () => location.reload();
     const cerrar = m.querySelector('#archCerrarAgr'); if (cerrar) cerrar.onclick = () => { agregando = null; pintarMenu(); };
@@ -568,7 +606,7 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
     return opciones.some(o => o.ext === ext) ? '?' : '';
   }
   async function abrirAgregar() {
-    agregando = { q: '', lista: null, sel: null, archivo: null, verCarpeta: false }; pintarMenu();
+    agregando = { q: '', lista: null, sel: null, archivo: null, verCarpeta: false }; revinc = null; pintarMenu();
     if (!local) return;
     try { const j = await (await fetch(BASE + '/api/carpeta?proyecto=' + encodeURIComponent(PROY.id), { cache: 'no-store' })).json(); if (agregando) { agregando.lista = j.archivos; pintarMenu(); } } catch (e) { if (agregando) { agregando.lista = []; pintarMenu(); } }
   }
@@ -622,7 +660,7 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
   }
   const abrirArch = si => { m.hidden = !si; b.setAttribute('aria-expanded', si); if (si) pintarMenu(); };
   b.onclick = ev => { ev.stopPropagation(); const abrir = m.hidden; abrirArch(abrir); if (abrir) revisar(); };
-  m.onkeydown = ev => { if (ev.key === 'Escape') { if (agregando) { agregando = null; pintarMenu(); } else { abrirArch(false); b.focus(); } } };
+  m.onkeydown = ev => { if (ev.key === 'Escape') { if (revinc && !revinc.enviando) { revinc = null; pintarMenu(); } else if (agregando) { agregando = null; pintarMenu(); } else { abrirArch(false); b.focus(); } } };
   document.addEventListener('pointerdown', ev => { if (!m.hidden && !ev.target.closest('.arch-sel')) abrirArch(false); });
   pintarMenu(); revisar(); }
 

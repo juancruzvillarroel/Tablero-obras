@@ -25,6 +25,11 @@ Para instalarlo en una compu nueva:
 
 Los archivos subidos desde la compu se guardan en la carpeta `TABLERO` de cada obra en OneDrive.
 
+Si un archivo se movió de carpeta o se renombró dentro de la obra, el menú lo marca "No está donde se cargó".
+**Revincular** lo apunta a donde está ahora (si el tablero encuentra uno con el mismo nombre, lo sugiere; con
+**Otro…** se elige de la carpeta de la obra). No se vuelve a convertir: el modelo queda igual; si además cambió,
+después se carga con Actualizar.
+
 ## Cómo se usa
 
 - `abrir-tablero.cmd` levanta el servidor (`node servidor-tablero.js`) y abre http://localhost:5180.

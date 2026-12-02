@@ -6,6 +6,8 @@
 //   GET  /api/carpeta?proyecto=   archivos de la carpeta de la obra que se pueden agregar
 //   POST /api/quitar              { proyecto, indice }: saca el archivo de la obra (no lo borra de OneDrive)
 //   POST /api/agregar             { proyecto, ruta, proceso, rol }: suma un archivo de la carpeta de la obra
+//   GET  /api/movido?proyecto=&indice=   dónde puede estar un archivo que se movió de carpeta
+//   POST /api/revincular          { proyecto, indice, ruta }: apunta ese archivo a su nueva ubicación (sin convertirlo)
 //   POST /api/subir               el archivo en el cuerpo; X-Proyecto, X-Nombre, X-Proceso, X-Rol: sube un archivo
 //                                 desde la compu (va a la carpeta TABLERO de la obra en OneDrive) y lo carga
 // Solo escucha en 127.0.0.1 y solo atiende pedidos hechos a localhost. Los POST piden el encabezado X-Tablero, que
@@ -94,7 +96,12 @@ async function atender(req, res) {
     const { estadoArchivos } = fresco('./armar-tablero.js'), A = fresco('./actualizar.js');
     const P = fresco('./obras.js').leerObras();
     return json(res, 200, {
-      proyectos: Object.fromEntries(P.map(p => [p.id, estadoArchivos(p).map((e, i) => ({ ...e, noQuitar: A.motivoNoQuitar(p.id, p.archivos[i]) }))])),
+      // si un archivo no está donde se cargó, se busca en la carpeta de la obra uno con el mismo nombre (se movió)
+      proyectos: Object.fromEntries(P.map(p => [p.id, estadoArchivos(p).map((e, i) => {
+        const o = { ...e, noQuitar: A.motivoNoQuitar(p.id, p.archivos[i]) };
+        if (e.estado === 'falta') { try { const s = A.buscarMovido(p.id, i).find(f => f.mismoNombre); if (s) o.movido = s; } catch (x) { /* sin sugerencia */ } }
+        return o;
+      })])),
       opciones: Object.fromEntries(P.map(p => [p.id, A.opciones(p.id)])), trabajo, compu: os.hostname(), programas: A.programas(),
       carpetas: Object.fromEntries(P.map(p => [p.id, !!p.raiz])),
     });
@@ -102,6 +109,16 @@ async function atender(req, res) {
   if (ruta === '/api/carpeta' && req.method === 'GET') {
     const id = new URL(req.url, 'http://x').searchParams.get('proyecto');
     return json(res, 200, { archivos: fresco('./actualizar.js').carpeta(id) });
+  }
+  if (ruta === '/api/movido' && req.method === 'GET') {
+    const q = new URL(req.url, 'http://x').searchParams;
+    return json(res, 200, { archivos: fresco('./actualizar.js').buscarMovido(q.get('proyecto'), +q.get('indice')) });
+  }
+  if (ruta === '/api/revincular' && req.method === 'POST') {
+    if (req.headers['x-tablero'] !== '1') return json(res, 403, { error: 'Pedido no permitido' });
+    if (trabajo && !trabajo.fin) return json(res, 409, { error: 'Hay una actualización en curso: ' + trabajo.archivo });
+    const c = await leerCuerpo(req);
+    try { return json(res, 200, await fresco('./actualizar.js').revincular(c.proyecto, c.indice, c.ruta)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if ((ruta === '/api/quitar' || ruta === '/api/agregar') && req.method === 'POST') {
     if (req.headers['x-tablero'] !== '1') return json(res, 403, { error: 'Pedido no permitido' });

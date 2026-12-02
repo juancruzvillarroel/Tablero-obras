@@ -296,9 +296,37 @@ async function subir(id, nombre, datos, proceso, rolOtro, avisar = () => {}) {
   fs.writeFileSync(path.join(dir, limpio), datos);
   return agregar(id, 'TABLERO/' + limpio, proceso, rolOtro, avisar, true);
 }
+// ---------- Revincular ----------
+// Si un archivo se movió de carpeta (o se renombró) dentro de la obra, el tablero lo marca "No está en la carpeta".
+// Revincular apunta el registro a su nueva ubicación sin volver a convertirlo: los datos del modelo no cambian. Si el
+// archivo además se modificó después de cargarlo, queda marcado como cambiado y se carga con Actualizar.
+// Dónde puede estar: archivos de la carpeta de la obra con la misma extensión; primero los del mismo nombre.
+function buscarMovido(id, indice) {
+  const P = leerLista().find(p => p.id === id), a = P && P.archivos[indice];
+  if (!a) return [];
+  const nombre = path.basename(a.ruta).toLowerCase(), ext = path.extname(nombre);
+  return carpeta(id).filter(f => path.extname(f.nombre).toLowerCase() === ext)
+    .map(f => ({ ...f, mismoNombre: f.nombre.toLowerCase() === nombre, mismaFecha: !!a.mtime && Math.abs(Date.parse(f.modificado) - Date.parse(a.mtime)) < 2000 }))
+    .sort((x, y) => (y.mismoNombre - x.mismoNombre) || (y.mismaFecha - x.mismaFecha) || y.modificado.localeCompare(x.modificado));
+}
+async function revincular(id, indice, ruta) {
+  const lista = leerLista(), copia = JSON.parse(JSON.stringify(lista)), P = lista.find(p => p.id === id), a = P && P.archivos[indice];
+  if (!a) throw new Error('No existe ese archivo en la obra');
+  if (!P.raiz) throw new Error('No encuentro la carpeta de ' + P.nombre + ' en el OneDrive de esta compu');
+  const abs = path.resolve(P.raiz, String(ruta || ''));
+  if (!abs.toLowerCase().startsWith(path.resolve(P.raiz).toLowerCase() + path.sep) || !fs.existsSync(abs)) throw new Error('El archivo no está en la carpeta de la obra');
+  if (path.extname(abs).toLowerCase() !== path.extname(a.ruta).toLowerCase()) throw new Error('Tiene que ser un archivo ' + path.extname(a.ruta).toLowerCase() + ', como el original');
+  const rel = path.relative(P.raiz, abs).split(path.sep).join('/');
+  if (P.archivos.some((o, j) => j !== indice && path.normalize(o.ruta).toLowerCase() === path.normalize(rel).toLowerCase())) throw new Error('Ese archivo ya está en la lista de la obra');
+  const antes = a.ruta; a.ruta = rel;
+  escribirLista(lista); await rearmar(copia);
+  const st = fs.statSync(abs), cambio = a.mtime ? st.mtimeMs > Date.parse(a.mtime) + 1000 : false;
+  return { ok: true, archivo: path.basename(rel), antes, ahora: rel, cambio, ...(await publicar(`${P.nombre}: revincular ${path.basename(rel)} (${path.dirname(rel)})`)) };
+}
+
 // Lo que se llama desde afuera trae primero lo último de GitHub (otra compu puede haber cargado algo)
 const conSync = f => async (...a) => { const avisar = typeof a.at(-1) === 'function' ? a.at(-1) : () => {}; await sincronizar(avisar); return f(...a); };
-module.exports = { actualizar: conSync(actualizar), quitar: conSync(quitar), agregar: conSync(agregar), subir: conSync(subir), carpeta, opciones, motivoNoQuitar, programas: () => ({ sketchup: SKETCHUP, autocad: ACCORE }) };
+module.exports = { actualizar: conSync(actualizar), quitar: conSync(quitar), agregar: conSync(agregar), subir: conSync(subir), revincular: conSync(revincular), buscarMovido, carpeta, opciones, motivoNoQuitar, programas: () => ({ sketchup: SKETCHUP, autocad: ACCORE }) };
 
 if (require.main === module) {
   const [id, i] = process.argv.slice(2);
