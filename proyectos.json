@@ -92,13 +92,16 @@
         "mtime": "2026-11-24T11:24:49.000Z"
       },
       {
-        "rol": "Instalación Sanitaria",
+        "rol": "Instalación sanitaria",
         "ruta": "TABLERO/LIB_IS_CL.dwg",
-        "pendiente": true,
-        "cargado": "2026-12-02T19:01:40.121Z"
+        "cargado": "2026-12-02T19:16:50.558Z",
+        "proceso": "san",
+        "tam": 580067,
+        "mtime": "2026-12-02T19:01:40.120Z"
       }
     ],
-    "alb": "lib/alb/albanileria.json"
+    "alb": "lib/alb/albanileria.json",
+    "san": "lib/san/sanitaria.json"
   },
   {
     "id": "condarco",
