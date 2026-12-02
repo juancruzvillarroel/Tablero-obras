@@ -22,9 +22,9 @@ echo Instalando lo que necesita (puede tardar un par de minutos)...
 call npm install --no-audit --no-fund
 rem Acceso directo en el escritorio
 powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Tablero de obras.lnk'); $s.TargetPath='%DESTINO%\abrir-tablero.cmd'; $s.WorkingDirectory='%DESTINO%'; $s.Save()"
-rem Arranque con Windows: el servidor del tablero se prende solo y sin ventana al entrar a la compu (arrancar-servidor.vbs),
-rem asi el menu Archivos siempre puede actualizar. Para sacarlo, borrar "Tablero de obras (servidor)" de la carpeta Inicio.
-powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Startup')+'\Tablero de obras (servidor).lnk'); $s.TargetPath=$env:WINDIR+'\System32\wscript.exe'; $s.Arguments='\"%DESTINO%\arrancar-servidor.vbs\"'; $s.WorkingDirectory='%DESTINO%'; $s.Save()"
+rem Arranque con Windows: al prender el servidor (abajo, con abrir-tablero.cmd) queda registrado que se prenda solo y
+rem sin ventana al entrar a la compu (arrancar-servidor.js), asi el menu Archivos siempre puede actualizar. Para
+rem sacarlo: Administrador de tareas, pestana Inicio, "Tablero de obras" -> Deshabilitar.
 echo El tablero va a arrancar solo cada vez que prendas la compu.
 echo.
 echo Listo. Se abre el tablero; la proxima vez usa el acceso directo "Tablero de obras" del escritorio.

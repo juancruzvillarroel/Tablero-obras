@@ -69,7 +69,32 @@ if (!fs.existsSync(ARCHIVO)) require('child_process').execFile(process.execPath,
 http.createServer((req, res) => atender(req, res).catch(e => {
   anotar(req.method, req.url, e);
   try { if (!res.headersSent) json(res, 500, { error: 'Error del servidor local: ' + e.message }); else res.end(); } catch (e2) { /* la conexión ya se cerró */ }
-})).on('error', e => anotar('servidor:', e)).listen(PUERTO, '127.0.0.1', () => { console.log(`Tablero en http://localhost:${PUERTO}`); anotar('arranca en el puerto', PUERTO); });
+})).on('error', e => {
+  anotar('servidor:', e);
+  // Si ya hay otro tablero andando en el puerto, este sobra: se cierra (antes quedaba un proceso sin puerto que igual
+  // revisaba los archivos automáticos, en paralelo con el otro).
+  if (e.code === 'EADDRINUSE') process.exit(0);
+}).listen(PUERTO, '127.0.0.1', () => { console.log(`Tablero en http://localhost:${PUERTO}`); anotar('arranca en el puerto', PUERTO); asegurarArranque(); });
+
+// Arranque con Windows: el valor "Tablero de obras" de HKCU\...\Run prende el tablero solo al entrar a la compu
+// (node arrancar-servidor.js). Antes era un acceso directo a arrancar-servidor.vbs que ponía únicamente el instalador,
+// y con PowerShell: en las compus instaladas antes de eso, con el tablero en otra carpeta, donde PowerShell no anda o
+// donde el antivirus borra el .vbs, no quedaba y cada día había que abrirlo a mano. Ahora el servidor lo revisa cada
+// vez que arranca y lo crea o lo corrige (apuntando a esta carpeta), con reg.exe.
+function asegurarArranque() {
+  if (process.platform !== 'win32') return;
+  const { execFile } = require('child_process');
+  const CLAVE = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', NOMBRE = 'Tablero de obras';
+  const orden = `"${process.execPath}" "${path.join(__dirname, 'arrancar-servidor.js')}"`;
+  // El acceso directo viejo apunta al .vbs, que ya no está: se saca
+  try { fs.unlinkSync(path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Tablero de obras (servidor).lnk')); anotar('arranque con Windows: se sacó el acceso directo viejo de la carpeta Inicio'); } catch (e) { /* no estaba */ }
+  execFile('reg.exe', ['query', CLAVE, '/v', NOMBRE], { windowsHide: true }, (err, out) => {
+    const actual = !err && (String(out).match(/REG_SZ\s+(.*)/) || [])[1];
+    if (actual && actual.trim().toLowerCase() === orden.toLowerCase()) return;
+    execFile('reg.exe', ['add', CLAVE, '/v', NOMBRE, '/t', 'REG_SZ', '/d', orden, '/f'], { windowsHide: true },
+      e => anotar('arranque con Windows:', e || 'registrado (' + orden + ')'));
+  });
+}
 
 async function atender(req, res) {
   const ruta = req.url.split('?')[0], origen = req.headers.origin;

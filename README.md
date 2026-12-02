@@ -33,8 +33,10 @@ después se carga con Actualizar.
 ## Cómo se usa
 
 - `abrir-tablero.cmd` levanta el servidor (`node servidor-tablero.js`) y abre http://localhost:5180.
-- `arrancar-servidor.vbs` prende el servidor sin ventana si no está andando. El instalador lo pone en la carpeta
-  Inicio de Windows ("Tablero de obras (servidor)"), así el tablero de cada compu arranca solo al entrar.
+- `arrancar-servidor.js` prende el servidor sin ventana si no está andando y lo vuelve a prender si se corta. El
+  servidor, cada vez que arranca, lo deja registrado en el inicio de Windows ("Tablero de obras" en
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), así el tablero de cada compu arranca solo al entrar. Sin .vbs ni PowerShell: en algunas compus
+  el antivirus bloquea el .vbs o PowerShell no anda.
 - `node armar-tablero.js` arma la página (`argerich-estructura.html` y `docs/index.html`) con los datos actuales.
 - `node smoke.js` prueba que la página cargue sin errores.
 
