@@ -209,6 +209,10 @@ header.obra .solo-visible, .kpi-filtro { color: #f5c04a; }
 .acciones3d { right: 12px; bottom: 12px; display: flex; gap: 2px; padding: 3px; }
 .acciones3d button { border: 0; background: none; border-radius: 8px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; color: var(--fg); }
 .acciones3d button:hover { background: var(--hover); }
+.acciones3d button:disabled { opacity: .3; cursor: default; background: none; }
+.acciones3d .sep-herr { width: 1px; background: var(--line); margin: 6px 3px; }
+/* En pantallas táctiles, botones más grandes para el dedo */
+@media (pointer: coarse) { .acciones3d button { width: 44px; height: 44px; } }
 .vistas { top: 12px; right: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; padding: 2px; max-width: calc(100% - 266px); }
 .vistas button { border: 0; background: none; border-radius: 6px; padding: 5px 9px; cursor: pointer; font-size: 12px; white-space: nowrap; }
 .vistas button:hover { background: var(--hover); }
@@ -2294,7 +2298,14 @@ addEventListener('keydown', ev => {
 const eliminados = new Set(leer('eliminados', []));
 const guardarEliminados = () => guardar('eliminados', [...eliminados]);
 const historial = [], rehechos = [];
-function registrar(acc) { historial.push(acc); if (historial.length > 200) historial.shift(); rehechos.length = 0; }
+function registrar(acc) { historial.push(acc); if (historial.length > 200) historial.shift(); rehechos.length = 0; botonesHistorial(); }
+// Botones de deshacer y rehacer (abajo a la derecha, antes del lápiz): para la tablet, donde no hay Ctrl+Z
+function botonesHistorial() {
+  const d = document.getElementById('botonDeshacer'), r = document.getElementById('botonRehacer'); if (!d) return;
+  const ud = historial.at(-1), ur = rehechos.at(-1);
+  d.disabled = !ud; d.title = ud ? 'Deshacer: ' + ud.nombre + ' (Ctrl+Z)' : 'Nada para deshacer';
+  r.disabled = !ur; r.title = ur ? 'Rehacer: ' + ur.nombre + ' (Ctrl+Y)' : 'Nada para rehacer';
+}
 function avisoBreve(t) { const a = $('#avisoAccion'); a.textContent = t; a.hidden = false; clearTimeout(avisoBreve.t); avisoBreve.t = setTimeout(() => a.hidden = true, 1800); }
 const activo = id => !!porId[id] && EL.includes(porId[id]);
 const descActivos = e => (e.desc || []).filter(d => d.con === e.id || activo(d.con));
@@ -2305,8 +2316,8 @@ function refrescarTodo() {
   pintar(); refrescarKpis(); refrescarElementos(); refrescarAvance(); refrescarComputo(); refrescarResumen();
   if (pestana === 'albanileria') refrescarAlbanileria(); if (pestana === 'sanitaria') refrescarSanitaria();
 }
-function deshacer() { const a = historial.pop(); if (!a) { avisoBreve('No hay nada para deshacer'); return; } a.deshacer(); rehechos.push(a); refrescarTodo(); avisoBreve('Deshecho: ' + a.nombre); }
-function rehacer() { const a = rehechos.pop(); if (!a) { avisoBreve('No hay nada para rehacer'); return; } a.rehacer(); historial.push(a); refrescarTodo(); avisoBreve('Rehecho: ' + a.nombre); }
+function deshacer() { const a = historial.pop(); if (!a) { avisoBreve('No hay nada para deshacer'); return; } a.deshacer(); rehechos.push(a); refrescarTodo(); botonesHistorial(); avisoBreve('Deshecho: ' + a.nombre); }
+function rehacer() { const a = rehechos.pop(); if (!a) { avisoBreve('No hay nada para rehacer'); return; } a.rehacer(); historial.push(a); refrescarTodo(); botonesHistorial(); avisoBreve('Rehecho: ' + a.nombre); }
 const estadoMuro = m => ({ cajas: m.cajas.map(r => r.slice()), z0: m.z0, z1: m.z1, eje: m.eje ? { a: m.eje.a.slice(), b: m.eje.b.slice() } : null });
 const mismoEstado = (a, b) => JSON.stringify(a.eje) === JSON.stringify(b.eje) && a.z0 === b.z0 && a.z1 === b.z1 && a.cajas.length === b.cajas.length && a.cajas.every((r, i) => r.every((v, j) => Math.abs(v - b.cajas[i][j]) < 1e-5));
 function ponerEstadoMuro(m, s) { m.cajas = s.cajas.map(r => r.slice()); if (s.eje) m.eje = { a: s.eje.a.slice(), b: s.eje.b.slice() }; m.z1 = s.z1; if (s.z0 != null) m.z0 = s.z0; recalcularMuro(m); rehacerMuro(m); guardarEdicion(m); ponerFlechas(); }
@@ -2600,13 +2611,46 @@ lienzo.addEventListener('auxclick', ev => { if (ev.button === 1) ev.preventDefau
 lienzo.addEventListener('mousedown', ev => { if (ev.button === 1) ev.preventDefault(); });   // sin el autoscroll del navegador
 lienzo.addEventListener('wheel', ev => {
   ev.preventDefault();
-  const p = puntoBajoCursor(ev), f = Math.pow(1.0015, ev.deltaMode === 1 ? ev.deltaY * 33 : ev.deltaY);
+  zoomHacia(puntoBajoCursor(ev), Math.pow(1.0015, ev.deltaMode === 1 ? ev.deltaY * 33 : ev.deltaY));
+}, { passive: false });
+// Acercar (f < 1) o alejar (f > 1) la cámara hacia el punto p: la ruedita y el pellizco con dos dedos
+function zoomHacia(p, f) {
   const nuevo = camara.position.clone().sub(p).multiplyScalar(f);
   if (nuevo.length() < 0.4 && f < 1) return;                // no meterse adentro del elemento
   if (f > 1 && lejos(p.clone().add(nuevo))) return;          // ni alejarse hasta perder el edificio
   camara.position.copy(p).add(nuevo); ctrl.target.sub(p).multiplyScalar(f).add(p);
   ctrl.update(); camaraValida();
-}, { passive: false });
+}
+
+// ---------- Tablet y celular: pellizcar para acercar o alejar ----------
+// Un dedo orbita; dos dedos: separarlos o juntarlos acerca o aleja hacia el punto entre los dedos, y moverlos juntos
+// desplaza (eso lo hace OrbitControls). Al apoyar el segundo dedo, lo que había empezado el primero (un toque para
+// elegir, mover una pieza, un punto del lápiz o de la regla) se cancela.
+ctrl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.PAN };
+{ const cont = lienzo.parentElement, dedos = new Map(); let pellizco = null;
+  const centro = () => { const [a, b] = [...dedos.values()]; return { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  const esDedo = ev => ev.pointerType === 'touch' && ev.target === lienzo;
+  // Después de los manejadores del lienzo (fase de burbuja en el contenedor): se cancela lo que empezó el primer dedo
+  cont.addEventListener('pointerdown', ev => {
+    if (!esDedo(ev)) return;
+    dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (dedos.size !== 2) return;
+    abajo = null; bajoLapiz = null; bajoAlinear = null; bajoMedir = null; tip.hidden = true;
+    if (agarre && !agarre.activo) agarre = null;
+    const c = centro(); pellizco = { d: Math.max(c.d, 1), p: puntoBajoCursor(c) };
+  });
+  cont.addEventListener('pointermove', ev => {
+    if (!dedos.has(ev.pointerId)) return;
+    dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (!pellizco || dedos.size !== 2) return;
+    const c = centro(); if (c.d < 1) return;
+    const f = pellizco.d / c.d; pellizco.d = c.d;
+    if (Math.abs(f - 1) > 0.002) zoomHacia(pellizco.p, f);
+  }, { capture: true });
+  const soltar = ev => { if (!dedos.delete(ev.pointerId)) return; if (dedos.size < 2) pellizco = null; };
+  cont.addEventListener('pointerup', soltar, { capture: true });
+  cont.addEventListener('pointercancel', soltar, { capture: true });
+}
 
 // --- Pases: agujeros reales en la losa con la medida de la lámina del ingeniero ---
 // Se rehace la losa: contorno de su cara superior + agujeros, y se extruye con su espesor.
@@ -3511,6 +3555,14 @@ addEventListener('keydown', ev => {
   b.onclick = () => medir ? terminarMedir() : empezarMedir();
   $('#botonLapiz').after(b);
   $('#botonLapiz').addEventListener('click', () => { if (medir) terminarMedir(); }, true);
+}
+{ // deshacer y rehacer, a la izquierda de las herramientas
+  const hacer = (id, nombre, d, fn) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.setAttribute('aria-label', nombre); b.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`; b.onclick = fn; return b; };
+  const sep = document.createElement('span'); sep.className = 'sep-herr'; sep.setAttribute('aria-hidden', 'true');
+  document.querySelector('.acciones3d').prepend(
+    hacer('botonDeshacer', 'Deshacer', '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>', () => deshacer()),
+    hacer('botonRehacer', 'Rehacer', '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>', () => rehacer()), sep);
+  botonesHistorial();
 }
 // Cada cuadro: puntos del mismo tamaño en pantalla y etiquetas sobre el medio de cada medida
 { const etqBase = window.__etq;
