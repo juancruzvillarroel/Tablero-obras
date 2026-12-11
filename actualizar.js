@@ -51,9 +51,12 @@ const OBRAS = {
       skp: { tipo: 'skp', carpeta: 'lib', copia: 'lib/modelo.skp' },
       alb: { tipo: 'dwg', copia: 'lib/alb/muros.dwg', dxf: 'lib/alb/muros.dxf', leer: [['lib/alb', 'inspeccion.js']], hecho: ['lib/alb/muros.json'] },
       san: { tipo: 'dwg', copia: 'lib/san/ins.dwg', dxf: 'lib/san/ins.dxf', leer: [['lib/san', '../../san/parse.js', 'ins.dxf']], hecho: ['lib/san/dxf.json'] },
+      // Planta de arquitectura: de ahí salen los artefactos sanitarios (lib/arq/leer.js → artefactos.json, que usa
+      // lib/san/armar.js)
+      arq: { tipo: 'dwg', copia: 'lib/arq/arq.dwg', dxf: 'lib/arq/arq.dxf', leer: [['lib/arq', '../../san/parse.js', 'arq.dxf'], ['lib/arq', 'leer.js']], hecho: ['lib/arq/dxf.json'] },
     },
     cadena: [['lib', 'extraer.js'], ['lib/alb', 'armar-muros.js'], ['lib/san', 'armar.js']],
-    salidas: ['lib/skp.json', 'lib/tablero-datos.json', 'lib/modelo.skp', 'lib/alb/muros.dwg', 'lib/alb/muros.dxf', 'lib/alb/muros.json', 'lib/alb/albanileria.json', 'lib/san/ins.dwg', 'lib/san/ins.dxf', 'lib/san/dxf.json', 'lib/san/sanitaria.json'],
+    salidas: ['lib/skp.json', 'lib/tablero-datos.json', 'lib/modelo.skp', 'lib/alb/muros.dwg', 'lib/alb/muros.dxf', 'lib/alb/muros.json', 'lib/alb/albanileria.json', 'lib/san/ins.dwg', 'lib/san/ins.dxf', 'lib/san/dxf.json', 'lib/san/sanitaria.json', 'lib/arq/arq.dwg', 'lib/arq/arq.dxf', 'lib/arq/dxf.json', 'lib/arq/artefactos.json'],
   },  // Condarco 3187: SketchUp de estructura, CAD de instalación sanitaria cloacal (cdc/san/armar.js la alinea con
   // el modelo y la arma en 3D) y plano de estructura, del que se leen los pases en losa (cdc/es/pases.js) para
   // compararlos con la sanitaria.
@@ -135,8 +138,14 @@ async function publicar(mensaje) {
   try {
     if (process.env.TABLERO_SIN_PUBLICAR) return { publicado: false, motivo: 'no se publica: prueba con TABLERO_SIN_PUBLICAR' };
     if (!(await hayGitHub())) return { publicado: false, motivo: 'el repositorio no tiene GitHub configurado' };
-    await correr('git', ['add', '-A'], RAIZ);
-    if (!(await correr('git', ['status', '--porcelain'], RAIZ)).trim()) return { publicado: true };
+    // Solo se suben los archivos que arma el tablero (datos de las obras, lista de archivos, página). Si en esta compu
+    // hay código a medio hacer (alguien programando), una carga no lo publica: antes "git add -A" lo subía mezclado
+    // con la carga (pasó el 11/12 con la actualización automática).
+    const cambiados = (await correr('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-uall'], RAIZ)).split(' ').filter(Boolean)
+      .filter(l => /^[ MADRCU?!]{2} /.test(l)).map(l => l.slice(3)).filter(GENERADO);
+    if (!cambiados.length) return { publicado: true };
+    for (let i = 0; i < cambiados.length; i += 50) await correr('git', ['add', '-A', '--', ...cambiados.slice(i, i + 50)], RAIZ);
+    if (!(await correr('git', ['diff', '--cached', '--name-only'], RAIZ)).trim()) return { publicado: true };
     await correr('git', ['commit', '-m', mensaje + '\n\nCargado desde ' + os.hostname()], RAIZ);
     for (let intento = 0; ; intento++) {
       try { await correr('git', ['push'], RAIZ, 180000); return { publicado: true }; }
@@ -299,7 +308,7 @@ async function cargarUnaVez(id, indice, avisar, op) {
 // y el plano del ingeniero de Argerich lo usan la estructura y la instalación, así que esos se reemplazan agregando
 // otro del mismo tipo. Agregar toma un archivo de la carpeta de la obra: si es de un tipo que la obra ya sabe leer,
 // lo carga (y reemplaza al anterior de ese tipo); si no, queda en la lista como pendiente de procesar.
-const ROLES = id => ({ skp: 'Modelo de estructura', es: id === 'habana' || id === 'condarco' ? 'Plano de estructura y pases en losa' : 'Plano de estructura del ingeniero', san: 'Instalación sanitaria', alb: 'Albañilería' });
+const ROLES = id => ({ arq: 'Planta de arquitectura', skp: 'Modelo de estructura', es: id === 'habana' || id === 'condarco' ? 'Plano de estructura y pases en losa' : 'Plano de estructura del ingeniero', san: 'Instalación sanitaria', alb: 'Albañilería' });
 // Qué dato de la obra sale de cada archivo (se apaga al quitarlo y se vuelve a prender al agregarlo)
 const DATOS = { argerich: { san: ['san', 'san/sanitaria.json'], alb: ['alb', 'alb/albanileria.json'] }, habana: { es: ['san', 'hab/sanitaria.json'] }, libertador: { alb: ['alb', 'lib/alb/albanileria.json'], san: ['san', 'lib/san/sanitaria.json'] }, condarco: { san: ['san', 'cdc/san/sanitaria.json'] } };
 function motivoNoQuitar(id, a) {
@@ -419,7 +428,7 @@ async function revincular(id, indice, ruta) {
 
 // Lo que se llama desde afuera trae primero lo último de GitHub (otra compu puede haber cargado algo)
 const conSync = f => async (...a) => { const avisar = a.find(x => typeof x === 'function') || (() => {}); await sincronizar(avisar); return f(...a); };
-module.exports = { _git: { sincronizar, publicar }, actualizar: conSync(actualizar), quitar: conSync(quitar), agregar: conSync(agregar), subir: conSync(subir), revincular: conSync(revincular), buscarMovido, carpeta, opciones, motivoNoQuitar, programas: () => ({ sketchup: SKETCHUP, autocad: ACCORE }) };
+module.exports = { _git: { sincronizar, publicar, GENERADO }, actualizar: conSync(actualizar), quitar: conSync(quitar), agregar: conSync(agregar), subir: conSync(subir), revincular: conSync(revincular), buscarMovido, carpeta, opciones, motivoNoQuitar, programas: () => ({ sketchup: SKETCHUP, autocad: ACCORE }) };
 
 if (require.main === module) {
   const [id, i] = process.argv.slice(2);

@@ -10,6 +10,8 @@
 //   del modelo y por losa. Si en esta compu no está cargado ese plano, no se comparan.
 const fs = require('fs');
 const san = JSON.parse(fs.readFileSync('dxf.json'));
+// Posición real de los bloques (la PPA y otros tienen el dibujo a más de 100 m de su punto de inserción): san/bloques.js
+const posBloque = require('../../san/bloques.js')(san);
 const tab = JSON.parse(fs.readFileSync('../tablero-datos.json'));
 const PASES = fs.existsSync('../es/pases.json') ? JSON.parse(fs.readFileSync('../es/pases.json')) : {};
 
@@ -50,13 +52,13 @@ const TIPO_ART = [[/INODORO/i, 'inodoro'], [/BIDET/i, 'bidet'], [/BACHA|LAVATORI
 // "Desvío por CR" sin piso: el cielorraso de abajo del propio piso (lo normal). Los % de las notas no son pisos.
 const losaDeNota = t => { const m = t.match(/(?:cielorraso|\bCR)\.?\s*(?:de |del )?(planta baja|\d+)\s*°/i); return m ? (/planta/i.test(m[1]) ? 'sPB' : 's' + m[1]) : null; };
 for (const P of PISOS) {
-  const ents = san.entities.filter(e => enHoja((e.vertices && e.vertices[0]) || e.position || e.startPoint || e.center, P.y0));
+  const ents = san.entities.filter(e => enHoja(e.type === 'INSERT' ? posBloque(e) : (e.vertices && e.vertices[0]) || e.position || e.startPoint || e.center, P.y0));
   const textos = ents.filter(e => e.type === 'MTEXT' || e.type === 'TEXT').map(e => ({ p: e.position || e.startPoint, t: limpiar(e.text) }));
   const notas = textos.filter(t => /contrapiso|por pared|hasta pared|cielorraso|\bCR\b|abajo de la viga|camara|c[aá]mara|embutid/i.test(t.t));
   const aa = textos.filter(t => /AIRE ACONDICIONADO/i.test(t.t));
   for (const t of textos) { const m = TIPO_ART.find(([re]) => re.test(t.t)); if (m) artTextos.push({ piso: P, tipo: m[1], p: aSKP(t.p.x, t.p.y, P.y0) }); }
   textos.filter(t => /(^|[^A-Z])PPA([^A-Z]|$)/.test(t.t)).forEach(t => ppaTextos.push({ piso: P, p: aSKP(t.p.x, t.p.y, P.y0) }));
-  const ins = ents.filter(e => e.type === 'INSERT').map(e => ({ n: e.name.replace('ART_IS 1$0$ART_IS-Cloacal$0$', ''), l: e.layer, p: e.position }));
+  const ins = ents.filter(e => e.type === 'INSERT').map(e => ({ n: e.name.replace('ART_IS 1$0$ART_IS-Cloacal$0$', ''), l: e.layer, p: posBloque(e) }));
   const sumideros = ins.filter(i => (i.n === 'IS_110-Corte' || i.n === 'PPA' || /bacc/.test(i.n)));
   const locales = [], usadas = new Set();
   // --- tramos horizontales: polilíneas con espesor de caño ---
@@ -80,6 +82,9 @@ for (const P of PISOS) {
     // La capa IS-V es la ventilación de los extractores: va siempre por el cielorraso del mismo piso donde está el
     // extractor (bajo la losa de techo), y no toma las notas de desvío de las montantes (criterio de Juan).
     if (e.layer.endsWith('IS-V')) { sis = 'extraccion'; nivelCielo = P.techo; }
+    // En el plano de Condarco no hay capa IS-V: los ductos de los extractores están en VENTILACIONES. El que sale de un
+    // extractor de baño (bloque 09145517) es extracción, igual que en Libertador.
+    if (sis === 'ventilacion' && [v[0], v[v.length - 1]].some(p => ins.some(i => /09145517$/.test(i.n) && Math.hypot(i.p.x - p.x, i.p.y - p.y) < 0.2))) { sis = 'extraccion'; modo = 'cielorraso'; nivelCielo = P.techo; }
     cerca.forEach(t => usadas.add(t));
     for (const t of (modo === 'muro' || sis === 'extraccion' || P.azotea ? [] : cerca)) {
       if (/contrapiso/i.test(t.t)) { modo = 'contrapiso'; nota = t.t; break; }
@@ -185,6 +190,7 @@ for (const c of desvios) {
 }
 
 // ---------- Cotas de cada tramo ----------
+const CONTRAPISO = 0.10, CIELO_EXTRACCION = 2.30;   // m: piso terminado sobre la losa; cielorraso de los baños
 const pend = d => d >= 0.1 ? 1 / 60 : 0.02;
 const R = c => c.d / 2;
 const vigasDe = nivel => EST.filter(e => e.l === nivel && e.t === 'viga');
@@ -212,6 +218,9 @@ for (const c of caños) {
       if (fondo < Infinity) z0 = fondo - 0.03 - R(c);
     }
   }
+  // Ductos de los extractores de baño: siempre por el cielorraso, a 2,30 m del nivel de piso terminado (criterio de
+  // Juan). El ducto va apoyado arriba del cielorraso. Piso terminado = losa + contrapiso, carpeta y solado (0,10 m).
+  if (c.sis === 'extraccion') z0 = P.zPiso + CONTRAPISO + CIELO_EXTRACCION + R(c);
   // Pendiente escrita en la nota ("desvío por cielorraso de 2.5%", "1,5% de pendiente")
   const mp = c.nota && c.nota.match(/(\d+(?:[.,]\d+)?)\s*%/); if (mp) c.pend = +mp[1].replace(',', '.') / 100;
   const s = c.sis === 'ventilacion' || c.sis === 'extraccion' ? 0 : c.pend ?? (c.modo === 'contrapiso' || c.sis === 'aire' ? 0.01 : pend(c.d));
@@ -245,6 +254,8 @@ const salidaDe = (c, fin) => { const n = c.p3.length, [a, b] = fin ? [c.p3[n - 1
 // PPA: el plano la rotula con texto; va en el nudo (extremos de caños) más poblado a menos de 70 cm del rótulo.
 for (const t of ppaTextos) {
   const P = t.piso, ext = [];
+  // el rótulo es de un bloque PPA que ya está a menos de 80 cm: no se agrega otra
+  if (verticales.some(v => v.piso === P && v.tipo === 'PPA' && !v.fija && Math.hypot(v.x - t.p[0], v.y - t.p[1]) < 0.8)) continue;
   for (const c of caños.filter(c => c.piso === P && (c.sis === 'secundaria' || c.sis === 'primaria') && c.nivelCielo === P.piso)) for (const f of [0, 1]) ext.push({ c, f, e: c.p3[f ? c.p3.length - 1 : 0] });
   let mejor = null;
   for (const a of ext) {
@@ -503,6 +514,8 @@ out.uniones = uniones.map(u => ({ ...u, p: u.p.map(r3), a: u.a.map(r3), b: u.b.m
 // nivel: la losa con la que se muestra cada piso en el tablero (la de su techo; los techos, con la de la sala de máquinas)
 out.pisos = PISOS.map(p => ({ id: p.id, nombre: p.nombre, z: p.zPiso, nivel: p.techo || p.piso }));
 out.sistemas = NOMSIS;
+// PPA y embudos apoyados en la losa que tienen realmente debajo; los que caen fuera del edificio no van (san/apoyar.js)
+{ const r = require('../../san/apoyar.js')(out, tab.elementos, id => (PISOS.find(p => p.id === id) || {}).nombre || id); out.avisos.push(...r.avisos); }
 fs.writeFileSync('sanitaria.json', JSON.stringify(out));
 
 // Resumen

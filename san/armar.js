@@ -2,6 +2,8 @@
 // (SketchUp, versión B) y la cruza con los pases del ingeniero y con las vigas.
 const fs = require('fs');
 const san = JSON.parse(fs.readFileSync('dxf.json'));
+// Posición real de los bloques (la PPA y otros tienen el dibujo a más de 100 m de su punto de inserción): san/bloques.js
+const posBloque = require('./bloques.js')(san);
 const tab = JSON.parse(fs.readFileSync('../skp/tablero-datos.json'));
 const PASES = JSON.parse(fs.readFileSync('pases.json'));
 
@@ -35,13 +37,13 @@ const SISTEMA = l => ({ 'CLOACA PRIMARA': 'primaria', 'CL_PRIMARIA': 'primaria',
 const caños = [], verticales = [], avisos = [], notasUsadas = [], piezas = [], ppaTextos = [], artTextos = [];
 const TIPO_ART = [[/INODORO/i, 'inodoro'], [/BIDET/i, 'bidet'], [/BACHA|LAVATORIO/i, 'bacha'], [/DUCHA/i, 'ducha'], [/^PC$|PILETA/i, 'pileta'], [/LAVARROPAS/i, 'lavarropas'], [/LAVAJILLAS/i, 'lavajillas']];
 for (const P of PISOS) {
-  const ents = san.entities.filter(e => enHoja((e.vertices && e.vertices[0]) || e.position || e.startPoint || e.center, P.y0));
+  const ents = san.entities.filter(e => enHoja(e.type === 'INSERT' ? posBloque(e) : (e.vertices && e.vertices[0]) || e.position || e.startPoint || e.center, P.y0));
   const textos = ents.filter(e => e.type === 'MTEXT' || e.type === 'TEXT').map(e => ({ p: e.position || e.startPoint, t: limpiar(e.text) }));
   const notas = textos.filter(t => /contrapiso|por pared|hasta pared|cielorraso|abajo de la viga|camara|c[aá]mara|embutid/i.test(t.t));
   const aa = textos.filter(t => /AIRE ACONDICIONADO/i.test(t.t));
   for (const t of textos) { const m = TIPO_ART.find(([re]) => re.test(t.t)); if (m) artTextos.push({ piso: P, tipo: m[1], p: aSKP(t.p.x, t.p.y, P.y0) }); }
   textos.filter(t => /(^|[^A-Z])PPA([^A-Z]|$)/.test(t.t)).forEach(t => ppaTextos.push({ piso: P, p: aSKP(t.p.x, t.p.y, P.y0) }));
-  const ins = ents.filter(e => e.type === 'INSERT').map(e => ({ n: e.name.replace('ART_IS 1$0$ART_IS-Cloacal$0$', ''), l: e.layer, p: e.position }));
+  const ins = ents.filter(e => e.type === 'INSERT').map(e => ({ n: e.name.replace('ART_IS 1$0$ART_IS-Cloacal$0$', ''), l: e.layer, p: posBloque(e) }));
   const sumideros = ins.filter(i => (i.n === 'IS_110-Corte' || i.n === 'PPA' || /bacc/.test(i.n)));
   const locales = [];
   // --- tramos horizontales: polilíneas con espesor de caño ---
@@ -155,6 +157,7 @@ for (const c of desvios) {
 }
 
 // ---------- Cotas de cada tramo ----------
+const CONTRAPISO = 0.10, CIELO_EXTRACCION = 2.30;   // m: piso terminado sobre la losa; cielorraso de los baños
 const pend = d => d >= 0.1 ? 1 / 60 : 0.02;
 const R = c => c.d / 2;
 const vigasDe = nivel => EST.filter(e => e.l === nivel && e.t === 'viga');
@@ -182,6 +185,9 @@ for (const c of caños) {
       if (fondo < Infinity) z0 = fondo - 0.03 - R(c);
     }
   }
+  // Ductos de los extractores de baño: siempre por el cielorraso, a 2,30 m del nivel de piso terminado (criterio de
+  // Juan). El ducto va apoyado arriba del cielorraso. Piso terminado = losa + contrapiso, carpeta y solado (0,10 m).
+  if (c.sis === 'extraccion') z0 = P.zPiso + CONTRAPISO + CIELO_EXTRACCION + R(c);
   const s = c.sis === 'ventilacion' || c.sis === 'extraccion' ? 0 : c.modo === 'contrapiso' || c.sis === 'aire' ? 0.01 : pend(c.d);
   let acc = 0; c.p3 = [[x0, y0, z0]];
   for (let i = 1; i < c.pts.length; i++) { acc += Math.hypot(c.pts[i][0] - c.pts[i - 1][0], c.pts[i][1] - c.pts[i - 1][1]); c.p3.push([...c.pts[i], z0 - s * acc]); }
@@ -200,6 +206,8 @@ const salidaDe = (c, fin) => { const n = c.p3.length, [a, b] = fin ? [c.p3[n - 1
 // PPA: el plano la rotula con texto; va en el nudo (extremos de caños) más poblado a menos de 70 cm del rótulo.
 for (const t of ppaTextos) {
   const P = t.piso, ext = [];
+  // el rótulo es de un bloque PPA que ya está a menos de 80 cm: no se agrega otra
+  if (verticales.some(v => v.piso === P && v.tipo === 'PPA' && !v.fija && Math.hypot(v.x - t.p[0], v.y - t.p[1]) < 0.8)) continue;
   for (const c of caños.filter(c => c.piso === P && (c.sis === 'secundaria' || c.sis === 'primaria') && c.nivelCielo === P.piso)) for (const f of [0, 1]) ext.push({ c, f, e: c.p3[f ? c.p3.length - 1 : 0] });
   let mejor = null;
   for (const a of ext) {
@@ -426,6 +434,8 @@ out.piezas = piezas.map(p => ({ ...p, x: r3(p.x), y: r3(p.y) }));
 out.uniones = uniones.map(u => ({ ...u, p: u.p.map(r3), a: u.a.map(r3), b: u.b.map(r3) }));
 out.pisos = PISOS.map(p => ({ id: p.id, nombre: p.nombre, z: p.zPiso }));
 out.sistemas = NOMSIS;
+// PPA y embudos apoyados en la losa que tienen realmente debajo; los que caen fuera del edificio no van (san/apoyar.js)
+{ const r = require('./apoyar.js')(out, tab.elementos, id => (PISOS.find(p => p.id === id) || {}).nombre || id); out.avisos.push(...r.avisos); }
 fs.writeFileSync('sanitaria.json', JSON.stringify(out));
 
 // Resumen

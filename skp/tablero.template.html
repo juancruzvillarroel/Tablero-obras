@@ -12,7 +12,7 @@
   --s-viga: #2a78d6; --s-columna: #eb6834; --s-losa: #1baf7a; --s-base: #eda100; --s-escalera: #e87ba4; --s-tabique: #008300; --s-viga_fundacion: #6250d6;
   --ok: #0ca30c; --warn: #fab219; --idle: #a9b3be; --crit: #d03b3b; --ghost: #9aa6b2;
   --a-portante12: #d97ad3; --a-hueco12: #62c6e0; --a-hueco8: #f0a35a; --a-hueco18: #8cc27a;
-  --i-primaria: #e34948; --i-secundaria: #94552a; --i-pluvial: #eda100; --i-ventilacion: #2a78d6; --i-extraccion: #2a78d6; --i-aire: #8a96a3;
+  --i-primaria: #e34948; --i-secundaria: #94552a; --i-pluvial: #eda100; --i-ventilacion: #23955a; --i-extraccion: #23955a; --i-aire: #8a96a3;
   --f-head: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
@@ -22,13 +22,13 @@
   --accent: #6b9cf0; --accent-ink: #0d1520; --canvas: #0b0b0c; --hover: #212123; --ink: #ececec; --ink-fg: #111111;
   --vidrio: rgb(25 25 26 / .86);
   --s-viga: #3987e5; --s-columna: #d95926; --s-losa: #199e70; --s-base: #c98500; --s-escalera: #d55181; --s-tabique: #008300; --s-viga_fundacion: #9085e9;
-  --idle: #4c5866; --ghost: #56636f; --a-portante12: #b55fb0; --a-hueco12: #3fa3bd; --a-hueco8: #c98440; --a-hueco18: #5f9a4e; --i-primaria: #e34948; --i-secundaria: #9a5b2c; --i-pluvial: #c98500; --i-ventilacion: #3987e5; --i-extraccion: #3987e5; --i-aire: #6b7785; color-scheme: dark } }
+  --idle: #4c5866; --ghost: #56636f; --a-portante12: #b55fb0; --a-hueco12: #3fa3bd; --a-hueco8: #c98440; --a-hueco18: #5f9a4e; --i-primaria: #e34948; --i-secundaria: #9a5b2c; --i-pluvial: #c98500; --i-ventilacion: #3fb872; --i-extraccion: #3fb872; --i-aire: #6b7785; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0e0e0f; --surface: #131314; --raised: #19191a; --fg: #ececec; --fg2: #b3b3b3; --muted: #7d7d7d; --line: #29292b; --line2: #202022;
   --accent: #6b9cf0; --accent-ink: #0d1520; --canvas: #0b0b0c; --hover: #212123; --ink: #ececec; --ink-fg: #111111;
   --vidrio: rgb(25 25 26 / .86);
   --s-viga: #3987e5; --s-columna: #d95926; --s-losa: #199e70; --s-base: #c98500; --s-escalera: #d55181; --s-tabique: #008300; --s-viga_fundacion: #9085e9;
-  --idle: #4c5866; --ghost: #56636f; --a-portante12: #b55fb0; --a-hueco12: #3fa3bd; --a-hueco8: #c98440; --a-hueco18: #5f9a4e; --i-primaria: #e34948; --i-secundaria: #9a5b2c; --i-pluvial: #c98500; --i-ventilacion: #3987e5; --i-extraccion: #3987e5; --i-aire: #6b7785; color-scheme: dark }
+  --idle: #4c5866; --ghost: #56636f; --a-portante12: #b55fb0; --a-hueco12: #3fa3bd; --a-hueco8: #c98440; --a-hueco18: #5f9a4e; --i-primaria: #e34948; --i-secundaria: #9a5b2c; --i-pluvial: #c98500; --i-ventilacion: #3fb872; --i-extraccion: #3fb872; --i-aire: #6b7785; color-scheme: dark }
 
 html, body { height: 100%; }
 body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 14px; }
@@ -428,6 +428,10 @@ const D = PROY.datos;
 // Un proyecto sin instalación o sin muros cargados funciona igual, con esas secciones vacías.
 const SAN = PROY.san || { tramos: [], pases: [], pasesSinUso: [], cruces: [], notas: [], avisos: [], pasesIng: [], artefactos: [], piezas: [], uniones: [], pisos: [],
   sistemas: { primaria: 'Cloacal primaria', secundaria: 'Cloacal secundaria', pluvial: 'Pluvial', ventilacion: 'Ventilación', extraccion: 'Extracción baños', aire: 'Desagüe aire acond.' } };
+// Artefactos sanitarios apagados por ahora (pedido de Juan, 11/12/2026): no se dibujan, no figuran en las capas ni en los
+// avisos. Los datos siguen saliendo de los planos; para volver a mostrarlos alcanza con poner true.
+const MOSTRAR_ARTEFACTOS = false;
+if (!MOSTRAR_ARTEFACTOS) { SAN.artefactos = []; SAN.avisos = (SAN.avisos || []).filter(a => !/arquitectura/.test(a)); }
 const ALB = PROY.alb || { muros: [], avisos: [] };
 const $ = s => document.querySelector(s);
 const fmt = (n, d = 2) => (n ?? 0).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -769,7 +773,7 @@ function uvMundo(geo) {
 const CAPAS_DEF = [
   { id: 'estructura', nombre: 'Estructura', capas: [['columna', 'Columnas', 'hormigon', '#ffffff'], ['viga', 'Vigas', 'hormigon', '#f2f2f2'], ['losa', 'Losas', 'hormigon', '#fbfbfb'], ['escalera', 'Escaleras', 'hormigon', '#ffffff'], ['tabique', 'Tabiques H°A', 'hormigon', '#ededed'], ['base', 'Bases', 'hormigon', '#e4e4e4'], ['viga_fundacion', 'Vigas de fundación', 'hormigon', '#e4e4e4']] },
   { id: 'albanileria', nombre: 'Albañilería', capas: [['portante12', 'Ladrillo portante 12', 'ladrillo', '#ffffff'], ['hueco12', 'Ladrillo hueco 12', 'ladrillo', '#ffdcc6'], ['hueco8', 'Ladrillo hueco 8', 'ladrillo', '#ffeedd'], ['hueco18', 'Ladrillo hueco 18', 'ladrillo', '#e4f0dc']].filter(c => c[0] !== 'hueco18' || ALB.muros.some(m => m.tipo === 'hueco18')) },
-  { id: 'sanitaria', nombre: 'Instalación sanitaria', capas: [['primaria', 'Cloacal primaria', 'liso', null], ['secundaria', 'Cloacal secundaria', 'liso', null], ['pluvial', 'Pluvial', 'liso', null], ['ventilacion', 'Ventilación y extractores', 'liso', null], ['aire', 'Desagüe aire acond.', 'liso', null], ['artefactos', 'Artefactos', 'liso', '#f3f4f6'], ['numeros', 'N° de bajada'], ['pases', 'Faltan pases'], ['cruces', 'Cruces con vigas']] },
+  { id: 'sanitaria', nombre: 'Instalación sanitaria', capas: [['primaria', 'Cloacal primaria', 'liso', null], ['secundaria', 'Cloacal secundaria', 'liso', null], ['pluvial', 'Pluvial', 'liso', null], ['ventilacion', 'Ventilación y extractores', 'liso', null], ['aire', 'Desagüe aire acond.', 'liso', null], ...(MOSTRAR_ARTEFACTOS ? [['artefactos', 'Artefactos', 'liso', '#f3f4f6']] : []), ['numeros', 'N° de bajada'], ['pases', 'Faltan pases'], ['cruces', 'Cruces con vigas']] },
 ];
 const CAPA_GRUPO = {}; const CAPA_DEF = {};
 for (const g of CAPAS_DEF) for (const [id, nombre, tex, color] of g.capas) { CAPA_GRUPO[id] = g.id; CAPA_DEF[id] = { id, nombre, tex: tex || null, color: color || (tex ? css('--i-' + id) || '#888888' : null) }; }
@@ -1426,7 +1430,7 @@ SAN.piezas.forEach((pz, i) => {
 
 // --- Artefactos sanitarios: forma simplificada, apoyados en el piso y con la descarga donde baja su caño ---
 // Coordenadas locales: x a lo ancho, y hacia arriba, z hacia el frente del artefacto; el origen es la descarga.
-const NOM_ART = { inodoro: 'Inodoro', bidet: 'Bidet', bacha: 'Bacha / lavatorio', ducha: 'Ducha', pileta: 'Pileta de cocina', lavarropas: 'Lavarropas', lavajillas: 'Lavavajillas' };
+const NOM_ART = { inodoro: 'Inodoro', bidet: 'Bidet', bacha: 'Bacha', ducha: 'Ducha', pileta: 'Pileta de cocina', lavarropas: 'Lavarropas', lavajillas: 'Lavavajillas' };
 const matPorc = new THREE.MeshLambertMaterial({ color: 0xf3f4f6 }), matMesada = new THREE.MeshLambertMaterial({ color: 0xc4c8ce });
 const matMueble = new THREE.MeshLambertMaterial({ color: 0xd8d2c8 }), matOscuro = new THREE.MeshLambertMaterial({ color: 0x4a525b });
 const bordeArt = new THREE.LineBasicMaterial({ color: 0x5b6570, transparent: true, opacity: 0.45 });
@@ -1438,10 +1442,23 @@ function formaArtefacto(tipo, a = {}) {
     p.push(elipse(0.17, 0.24, 0.38, 0, 0.19, 0.1, 1.05), caja(0.4, 0.36, 0.17, 0, 0.56, -0.2), caja(0.42, 0.03, 0.19, 0, 0.75, -0.2));
     o.push(elipse(0.13, 0.19, 0.01, 0, 0.385, 0.12));
   } else if (tipo === 'bidet') {
-    p.push(elipse(0.17, 0.25, 0.4, 0, 0.2, 0.08, 1.04)); o.push(elipse(0.12, 0.18, 0.01, 0, 0.405, 0.1));
+    // Bidet convencional de pie: pie que se angosta hacia el piso, cubeta con borde, respaldo contra la pared con la
+    // grifería arriba. La descarga va por el piso, atrás al centro.
+    p.push(elipse(0.14, 0.22, 0.3, 0, 0.15, 0.1, 1.12),             // pie
+      elipse(0.17, 0.28, 0.1, 0, 0.35, 0.1, 0.97),                  // cubeta
+      caja(0.32, 0.1, 0.1, 0, 0.35, -0.16));                        // respaldo contra la pared
+    o.push(elipse(0.12, 0.21, 0.01, 0, 0.402, 0.13), elipse(0.02, 0.02, 0.01, 0, 0.403, 0.1));   // cubeta y desagüe
+    m.push(cil(new THREE.Vector3(0, 0.4, -0.16), new THREE.Vector3(0, 0.47, -0.16), 0.014), cil(new THREE.Vector3(0, 0.47, -0.16), new THREE.Vector3(0, 0.47, -0.07), 0.01),
+      cil(new THREE.Vector3(-0.08, 0.4, -0.16), new THREE.Vector3(-0.08, 0.44, -0.16), 0.016), cil(new THREE.Vector3(0.08, 0.4, -0.16), new THREE.Vector3(0.08, 0.44, -0.16), 0.016));
   } else if (tipo === 'bacha') {
-    mu.push(caja(0.6, 0.8, 0.45, 0, 0.4, 0.05)); p.push(caja(0.62, 0.04, 0.47, 0, 0.82, 0.05));
-    o.push(elipse(0.2, 0.15, 0.01, 0, 0.845, 0.07)); m.push(cil(new THREE.Vector3(0, 0.84, -0.12), new THREE.Vector3(0, 1.0, -0.12), 0.015));
+    // Bacha sola, amurada a la pared (sin vanitory), con el desagüe por abajo: sifón y caño que baja hasta la descarga
+    // en el piso. El centro de la bacha está sobre la descarga.
+    p.push(elipse(0.25, 0.2, 0.15, 0, 0.805, 0, 0.82), caja(0.5, 0.03, 0.06, 0, 0.865, -0.17));
+    o.push(elipse(0.19, 0.14, 0.01, 0, 0.881, 0.02), elipse(0.02, 0.02, 0.01, 0, 0.882, 0.02));
+    m.push(cil(new THREE.Vector3(0, 0.88, -0.17), new THREE.Vector3(0, 1.0, -0.17), 0.015), cil(new THREE.Vector3(0, 1.0, -0.17), new THREE.Vector3(0, 1.0, -0.08), 0.01),   // grifería
+      cil(new THREE.Vector3(0, 0.73, 0.02), new THREE.Vector3(0, 0.55, 0.02), 0.02),   // válvula y tubo del sifón
+      elipse(0.035, 0.035, 0.1, 0, 0.5, 0.02));                                        // vaso del sifón
+    o.push(cil(new THREE.Vector3(0, 0.45, 0.02), new THREE.Vector3(0, 0.02, 0), 0.02));   // caño de desagüe hasta el piso
   } else if (tipo === 'ducha') {
     const w = a.w || 0.8, pr = a.p || 0.8;
     p.push(caja(w, 0.05, pr, 0, 0.025, 0.1)); o.push(caja(0.12, 0.01, 0.12, w / 2 - 0.15, 0.055, 0.1));
@@ -1461,7 +1478,7 @@ SAN.artefactos.forEach((a, i) => {
   const id = 'art:' + i, g = new THREE.Group(); g.userData.id = id;
   const f = formaArtefacto(a.tipo, a);
   // Con posición de arquitectura el punto es el centro del artefacto: se corre la forma para centrarla.
-  const OFF = { inodoro: 0.02, bidet: 0.08, bacha: 0.05, ducha: 0.1, pileta: 0.06, lavarropas: 0.15, lavajillas: 0.15 };
+  const OFF = { inodoro: 0.02, bidet: 0.08, bacha: 0, ducha: 0.1, pileta: 0.06, lavarropas: 0.15, lavajillas: 0.15 };
   const cont = new THREE.Group(); if (a.centrado) cont.position.z = -(OFF[a.tipo] || 0); g.add(cont);
   for (const [lista, mat] of [[f.p, matPorc], [f.o, matOscuro], [f.m, matMetal], [f.mu, matMueble]]) {
     const gs = lista.filter(Boolean); if (!gs.length) continue;
@@ -2896,7 +2913,7 @@ function fichaSan(id) {
 // Chips de la instalación en la barra de tipos
 {
   const sep = document.createElement('span'); sep.style.cssText = 'width:1px;background:var(--line);margin:2px 4px'; $('#tipos').append(sep);
-  for (const [k, n, c] of [['artefactos', 'Artefactos', '--fg2'], ['primaria', 'Primaria', '--i-primaria'], ['secundaria', 'Secundaria', '--i-secundaria'], ['pluvial', 'Pluvial', '--i-pluvial'], ['ventilacion', 'Ventilación', '--i-ventilacion'], ['numeros', 'N° de bajada', '--fg2'], ['pases', 'Faltan pases', '--crit'], ['cruces', 'Cruces', '--crit']]) {
+  for (const [k, n, c] of [...(MOSTRAR_ARTEFACTOS ? [['artefactos', 'Artefactos', '--fg2']] : []), ['primaria', 'Primaria', '--i-primaria'], ['secundaria', 'Secundaria', '--i-secundaria'], ['pluvial', 'Pluvial', '--i-pluvial'], ['ventilacion', 'Ventilación', '--i-ventilacion'], ['numeros', 'N° de bajada', '--fg2'], ['pases', 'Faltan pases', '--crit'], ['cruces', 'Cruces', '--crit']]) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', 'true');
     b.innerHTML = `<span class="sw" style="background:var(${c})${['pases', 'cruces', 'numeros'].includes(k) ? ';border-radius:50%' : ''}"></span>${n}`;
     b.onclick = () => { sanOn[k] = !sanOn[k]; if (k === 'ventilacion') sanOn.extraccion = sanOn[k]; if (k === 'secundaria') sanOn.aire = sanOn[k]; b.setAttribute('aria-pressed', sanOn[k]); pintar(); };
@@ -2979,7 +2996,7 @@ function aplicarCapas() {
     const col = capaEstado[s].color; mS(s).color.set(col); mP(s).color.copy(colorOsc(col, 0.72));
     if (s === 'ventilacion') { mS('extraccion').color.set(col); mP('extraccion').color.copy(colorOsc(col, 0.72)); }
   }
-  matPorc.color.set(capaEstado.artefactos.color);
+  if (capaEstado.artefactos) matPorc.color.set(capaEstado.artefactos.color);
 }
 function armarCapas() {
   const p = $('#capas');
