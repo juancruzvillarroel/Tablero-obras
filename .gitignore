@@ -26,3 +26,6 @@ argerich-estructura.html
 
 # Copias de trabajo de la plantilla
 *.bak*
+
+# Qué versión de cada archivo se convirtió en esta compu (actualizar.js)
+convertidos.local.json

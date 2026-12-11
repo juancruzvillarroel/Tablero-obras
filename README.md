@@ -25,6 +25,11 @@ Para instalarlo en una compu nueva:
 
 Los archivos subidos desde la compu se guardan en la carpeta `TABLERO` de cada obra en OneDrive.
 
+Si dos compus cargan la misma obra a la vez (por ejemplo, las dos con la actualización automática), la que publica
+segunda toma lo de la otra: si la otra ya cargó la misma versión del archivo, queda la suya; si no, rehace la carga
+encima (sin volver a abrir SketchUp o AutoCAD). Nunca queda trabada una carga sin publicar. Si lo que choca son
+cambios de código, no se toca nada y se avisa. Lo que pasó queda en `respaldo/servidor.log`.
+
 Si un archivo se movió de carpeta o se renombró dentro de la obra, el menú lo marca "No está donde se cargó".
 **Revincular** lo apunta a donde está ahora (si el tablero encuentra uno con el mismo nombre, lo sugiere; con
 **Otro…** se elige de la carpeta de la obra). No se vuelve a convertir: el modelo queda igual; si además cambió,

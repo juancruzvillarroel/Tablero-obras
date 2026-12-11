@@ -83,14 +83,53 @@ const nodo = (dir, script, ...args) => correr(process.execPath, [script, ...args
 // queda hecho igual en la compu y se avisa por qué no se subió.
 // Varias compus publican al mismo repositorio (la de cada compañero que sube archivos): antes de cambiar algo se trae
 // lo último (sincronizar) y, si al subir otra compu ya publicó algo en el medio, se trae eso y se vuelve a intentar.
-// Si los cambios se pisan (dos personas cargando la misma obra a la vez), no se fuerza nada: se avisa.
 // TABLERO_SIN_PUBLICAR=1: no trae ni publica nada (para probar sin tocar GitHub)
+//
+// Choques entre compus: si dos compus cargan la misma obra a la vez (por ejemplo, las dos con la actualización
+// automática prendida), los dos commits tocan proyectos.json, docs/index.html y los datos de la obra, y git no
+// puede juntarlos. Antes eso dejaba en la compu un commit sin publicar que hacía fallar todos los "traer lo último"
+// siguientes: Actualizar dejaba de andar en esa compu. Ahora, si lo que esta compu no pudo publicar son solo
+// archivos que el tablero genera (ver GENERADO), se descarta y la compu queda igual a GitHub: la carga se puede
+// rehacer encima de lo que publicó la otra (actualizar() lo hace sola si el archivo sigue con cambios). Si hay
+// cambios de código sin publicar (alguien programando en esa compu), no se toca nada y se avisa.
 const hayGitHub = async () => { if (process.env.TABLERO_SIN_PUBLICAR) return false; try { return !!(await correr('git', ['remote'], RAIZ)).trim(); } catch (e) { return false; } };
+const LOG = path.join(RAIZ, 'respaldo', 'servidor.log');
+const anotar = (...a) => { try { fs.mkdirSync(path.dirname(LOG), { recursive: true }); fs.appendFileSync(LOG, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch (e) { /* sin registro */ } };
+// Lo que arma el tablero (se rehace con una carga): la lista de obras, la página y los datos de cada obra
+const SALIDAS = new Set(Object.values(OBRAS).flatMap(o => o.salidas));
+const GENERADO = f => f === 'proyectos.json' || f === 'modelo.json' || f.startsWith('docs/') || SALIDAS.has(f) || /(^|\/)(tablero-datos(\.previo)?|sanitaria|albanileria|pases|modelo-skp)\.json$/.test(f);
+const RAMA = async () => (await correr('git', ['rev-parse', '--abbrev-ref', '@{u}'], RAIZ)).trim();
+// Commits de esta compu que no están en GitHub y los archivos que tocan
+async function sinPublicar() {
+  const u = await RAMA();
+  const commits = (await correr('git', ['rev-list', u + '..HEAD'], RAIZ)).trim().split('\n').filter(Boolean);
+  const archivos = commits.length ? (await correr('git', ['diff', '--name-only', u + '...HEAD'], RAIZ)).trim().split('\n').filter(Boolean) : [];
+  return { u, commits, archivos };
+}
+// Si lo que no se pudo publicar es solo lo generado por el tablero, se descarta y se queda igual a GitHub.
+// Devuelve true si descartó algo. Los cambios sin commit que no se pisan con GitHub se conservan (reset --keep).
+async function descartarGenerados(motivo) {
+  const s = await sinPublicar();
+  if (!s.commits.length || !s.archivos.every(GENERADO)) return false;
+  const msj = (await correr('git', ['log', '--format=%s', s.u + '..HEAD'], RAIZ)).trim().split('\n').join(' | ');
+  await correr('git', ['reset', '--keep', s.u], RAIZ);
+  anotar('choque con GitHub (' + motivo + '): se descartan ' + s.commits.length + ' commit(s) sin publicar de esta compu, solo de datos generados [' + msj + '] ' + s.commits.map(c => c.slice(0, 7)).join(' '));
+  return true;
+}
 async function sincronizar(avisar = () => {}) {
   if (!(await hayGitHub())) return;
   avisar('Trayendo lo último que publicaron los demás');
-  try { await correr('git', ['pull', '--rebase', '--autostash'], RAIZ, 180000); }
-  catch (e) { try { await correr('git', ['rebase', '--abort'], RAIZ); } catch (x) { /* no había rebase */ } throw new Error('No se pudo traer lo último de GitHub (' + e.message + '). Revisá la conexión e intentá de nuevo'); }
+  try {
+    await correr('git', ['fetch'], RAIZ, 180000);
+    // Un commit trabado de un choque anterior: se descarta antes de traer (si no, el pull choca otra vez)
+    const s = await sinPublicar();
+    if (s.commits.length && (await correr('git', ['rev-list', 'HEAD..' + s.u], RAIZ)).trim()) await descartarGenerados('al traer lo último');
+    await correr('git', ['pull', '--rebase', '--autostash'], RAIZ, 180000);
+  } catch (e) {
+    try { await correr('git', ['rebase', '--abort'], RAIZ); } catch (x) { /* no había rebase */ }
+    anotar('no se pudo traer lo último de GitHub:', e.message);
+    throw new Error('No se pudo traer lo último de GitHub (' + e.message + '). Revisá la conexión e intentá de nuevo');
+  }
 }
 async function publicar(mensaje) {
   try {
@@ -103,8 +142,14 @@ async function publicar(mensaje) {
       try { await correr('git', ['push'], RAIZ, 180000); return { publicado: true }; }
       catch (e) {
         if (intento >= 2) throw e;
+        // Otra compu publicó en el medio: se trae y se reintenta. Si no se puede juntar, ver "Choques entre compus".
         try { await correr('git', ['pull', '--rebase'], RAIZ, 180000); }
-        catch (x) { try { await correr('git', ['rebase', '--abort'], RAIZ); } catch (y) { /* nada */ } return { publicado: false, motivo: 'otra persona publicó cambios de la misma obra al mismo tiempo. Lo tuyo quedó en esta compu: volvé a cargar el archivo para publicarlo' }; }
+        catch (x) {
+          try { await correr('git', ['rebase', '--abort'], RAIZ); } catch (y) { /* nada */ }
+          if (await descartarGenerados('al publicar "' + mensaje + '"')) return { publicado: false, choque: true, motivo: 'otra compu publicó cambios de la misma obra al mismo tiempo. Esta compu quedó igual a la página online y este cambio no se guardó: volvé a hacerlo' };
+          anotar('no se pudo publicar "' + mensaje + '": hay cambios de código sin publicar que chocan con GitHub');
+          return { publicado: false, motivo: 'otra compu publicó cambios que chocan con cambios de código de esta compu. Hay que juntarlos a mano (git pull)' };
+        }
       }
     }
   } catch (e) { return { publicado: false, motivo: e.message }; }
@@ -125,9 +170,22 @@ function resumen(id) {
 }
 
 // Copia el archivo de la carpeta de la obra a la de trabajo y lo convierte (SketchUp → skp.json; DWG → DXF y lectura)
+// Qué versión de cada archivo se convirtió en esta compu (convertidos.local.json, no se sube): { "obra/proceso":
+// { ruta, mtime, tam } }. Sirve para no volver a abrir SketchUp o AutoCAD con el mismo archivo (al rehacer una carga
+// después de un choque) y para saber si la conversión de esta compu quedó vieja porque otra compu cargó una versión
+// más nueva de ese archivo.
+const CONV = path.join(RAIZ, 'convertidos.local.json');
+const leerConv = () => { try { return JSON.parse(fs.readFileSync(CONV, 'utf8')); } catch (e) { return {}; } };
+const anotarConv = (id, a, st) => { const c = leerConv(); c[id + '/' + a.proceso] = { ruta: a.ruta, mtime: st.mtime.toISOString(), tam: st.size }; try { fs.writeFileSync(CONV, JSON.stringify(c, null, 2) + '\n'); } catch (e) { /* se vuelve a convertir la próxima */ } };
+const mismaVersion = (r, ruta, mtime, tam) => !!r && r.ruta === ruta && Math.abs(Date.parse(r.mtime) - Date.parse(mtime)) < 1000 && (tam == null || r.tam === tam);
 async function convertir(P, a, proc, avisar) {
   const origen = path.join(P.raiz, a.ruta);
   if (!fs.existsSync(origen)) throw new Error('No encuentro ' + path.basename(a.ruta) + ' en la carpeta de la obra');
+  const st0 = fs.statSync(origen);
+  if (mismaVersion(leerConv()[P.id + '/' + a.proceso], a.ruta, st0.mtime.toISOString(), st0.size) && convertido(proc).every(f => fs.existsSync(path.join(RAIZ, f))) && fs.existsSync(path.join(RAIZ, proc.copia))) {
+    avisar(path.basename(a.ruta) + ' ya está convertido en esta compu (misma versión): no hace falta abrirlo de nuevo');
+    return st0;
+  }
   avisar('Copiando ' + path.basename(a.ruta));
   const copia = path.join(RAIZ, proc.copia); fs.mkdirSync(path.dirname(copia), { recursive: true }); fs.copyFileSync(origen, copia);
   if (proc.tipo === 'skp' && !SKETCHUP) throw new Error('No encuentro SketchUp instalado en esta compu');
@@ -150,13 +208,31 @@ async function convertir(P, a, proc, avisar) {
     if (!fs.existsSync(dxf) || fs.statSync(dxf).size < 1000) throw new Error('AutoCAD no pudo pasar ' + path.basename(a.ruta) + ' a DXF');
     for (const [dir, script, ...args] of proc.leer) { avisar('Leyendo el DXF (' + script + ')'); await nodo(dir, script, ...args); }
   }
-  return fs.statSync(origen);
+  // la versión que se copió al empezar (si se guardó de nuevo mientras se convertía, cuenta como otro cambio)
+  anotarConv(P.id, a, st0);
+  return st0;
 }
-async function actualizar(id, indice, avisar = () => {}) {
+// El archivo en la carpeta de la obra es la versión que ya está cargada en el tablero (misma fecha de modificación)
+function sigueIgual(P, a) {
+  let st; try { st = fs.statSync(path.join(P.raiz, a.ruta)); } catch (e) { return false; }
+  const ref = a.mtime ? Date.parse(a.mtime) + 1000 : Date.parse(a.cargado) + 60e3;
+  return st.mtime.getTime() <= ref;
+}
+// op.soloSiCambio: la actualización automática. Después de traer lo último se vuelve a mirar si el archivo sigue con
+// cambios: si otra compu ya cargó esa misma versión, no se hace nada (así dos compus con la actualización automática
+// no cargan las dos lo mismo). op.reintento: la carga se rehace una sola vez después de un choque.
+async function actualizar(id, indice, avisar = () => {}, op = {}) {
+  const r = await cargarUnaVez(id, indice, avisar, op);
+  if (r.rehacer == null) return r;
+  avisar('Otra compu publicó al mismo tiempo: rehago la carga encima de lo suyo');
+  return cargarUnaVez(id, r.rehacer, avisar, { ...op, reintento: true, soloSiCambio: false });
+}
+async function cargarUnaVez(id, indice, avisar, op) {
   const obra = OBRAS[id]; if (!obra) throw new Error('Obra desconocida: ' + id);
   const lista = leerObras();
   const P = lista.find(p => p.id === id), a = P.archivos[indice];
   if (!a) throw new Error('No existe ese archivo en la obra');
+  if (op.soloSiCambio && sigueIgual(P, a)) { avisar('Otra compu ya cargó esta versión de ' + path.basename(a.ruta)); return { ok: true, archivo: path.basename(a.ruta), sinCambios: true, publicado: true }; }
   const proc = obra.procesos[a.proceso]; if (!proc) throw new Error('No sé cómo cargar ' + path.basename(a.ruta));
   const origen = path.join(P.raiz, a.ruta);
   if (!fs.existsSync(origen)) throw new Error('No encuentro ' + path.basename(a.ruta) + ' en la carpeta de la obra');
@@ -176,8 +252,12 @@ async function actualizar(id, indice, avisar = () => {}) {
     // que hay hoy en la carpeta de la obra.
     for (const [j, otro] of P.archivos.entries()) {
       const op = j !== indice && !otro.pendiente && otro.proceso && obra.procesos[otro.proceso];
-      if (!op || convertido(op).every(f => fs.existsSync(path.join(RAIZ, f)))) continue;
-      avisar('En esta compu falta convertir ' + path.basename(otro.ruta) + ': lo convierto primero');
+      // Se convierte si en esta compu nunca se convirtió, o si se convirtió una versión distinta de la que está cargada
+      // en el tablero (otra compu cargó una más nueva): si no, el armado mezclaría versiones.
+      const reg = leerConv()[id + '/' + otro.proceso];
+      const viejo = reg && otro.mtime && !mismaVersion(reg, otro.ruta, otro.mtime);
+      if (!op || (!viejo && convertido(op).every(f => fs.existsSync(path.join(RAIZ, f))))) continue;
+      avisar(viejo ? 'En esta compu ' + path.basename(otro.ruta) + ' está convertido en otra versión: lo convierto de nuevo' : 'En esta compu falta convertir ' + path.basename(otro.ruta) + ': lo convierto primero');
       const so = await convertir(P, otro, op, avisar); otro.cargado = new Date().toISOString(); otro.tam = so.size; otro.mtime = so.mtime.toISOString();
     }
 
@@ -194,6 +274,16 @@ async function actualizar(id, indice, avisar = () => {}) {
     const despues = resumen(id);
     avisar('Subiendo la página online');
     const pub = await publicar(`${P.nombre}: cargar ${path.basename(a.ruta)}`);
+    if (pub.choque) {
+      // Esta compu quedó igual a GitHub (con lo que publicó la otra). Si la otra ya cargó esta misma versión del
+      // archivo, está listo; si no, se rehace la carga encima (una vez; la conversión ya está hecha).
+      try { await nodo('.', 'armar-tablero.js'); } catch (e) { /* se arma en la próxima carga */ }
+      const L2 = leerObras(), P2 = L2.find(p => p.id === id), i2 = P2 ? P2.archivos.findIndex(o => o.ruta === a.ruta) : -1;
+      if (i2 < 0) return { ok: true, archivo: path.basename(a.ruta), antes, despues: resumen(id), publicado: false, motivo: 'otra compu cambió los archivos de la obra al mismo tiempo y este ya no está en la lista' };
+      if (sigueIgual(P2, P2.archivos[i2])) return { ok: true, archivo: path.basename(a.ruta), antes, despues: resumen(id), publicado: true, motivo: null, nota: 'otra compu cargó esta misma versión al mismo tiempo: quedó la suya' };
+      if (op.reintento) return { ok: true, archivo: path.basename(a.ruta), antes, despues: resumen(id), publicado: false, motivo: 'otra compu publicó al mismo tiempo dos veces seguidas. Volvé a tocar Actualizar' };
+      return { rehacer: i2 };   // fuera de este try: si falla, no tiene que volver al respaldo de antes del choque
+    }
     return { ok: true, archivo: path.basename(a.ruta), antes, despues, respaldo: path.relative(RAIZ, resp), ...pub };
   } catch (err) {
     avisar('Falló: ' + err.message + '. Vuelvo a la versión anterior');
@@ -328,8 +418,8 @@ async function revincular(id, indice, ruta) {
 }
 
 // Lo que se llama desde afuera trae primero lo último de GitHub (otra compu puede haber cargado algo)
-const conSync = f => async (...a) => { const avisar = typeof a.at(-1) === 'function' ? a.at(-1) : () => {}; await sincronizar(avisar); return f(...a); };
-module.exports = { actualizar: conSync(actualizar), quitar: conSync(quitar), agregar: conSync(agregar), subir: conSync(subir), revincular: conSync(revincular), buscarMovido, carpeta, opciones, motivoNoQuitar, programas: () => ({ sketchup: SKETCHUP, autocad: ACCORE }) };
+const conSync = f => async (...a) => { const avisar = a.find(x => typeof x === 'function') || (() => {}); await sincronizar(avisar); return f(...a); };
+module.exports = { _git: { sincronizar, publicar }, actualizar: conSync(actualizar), quitar: conSync(quitar), agregar: conSync(agregar), subir: conSync(subir), revincular: conSync(revincular), buscarMovido, carpeta, opciones, motivoNoQuitar, programas: () => ({ sketchup: SKETCHUP, autocad: ACCORE }) };
 
 if (require.main === module) {
   const [id, i] = process.argv.slice(2);
