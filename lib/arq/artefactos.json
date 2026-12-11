@@ -1,0 +1,786 @@
+{
+ "fuente": "LIB 3174_ARQ.dwg",
+ "artefactos": [
+  {
+   "tipo": "pileta",
+   "piso": "AZ",
+   "x": 126.762,
+   "y": 17.629,
+   "frente": [
+    0,
+    -1
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "AZ",
+   "x": 126.762,
+   "y": 20.883,
+   "frente": [
+    0,
+    1
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "AZ",
+   "x": 123.982,
+   "y": 18.863,
+   "frente": [
+    0,
+    -1
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "AZ",
+   "x": 123.982,
+   "y": 19.652,
+   "frente": [
+    0,
+    1
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P1",
+   "x": 122.51,
+   "y": 19.21,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P1",
+   "x": 121.445,
+   "y": 19.21,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P1",
+   "x": 121.471,
+   "y": 19.889,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P1",
+   "x": 123.124,
+   "y": 18.64,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P1",
+   "x": 123.151,
+   "y": 19.319,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P1",
+   "x": 124.086,
+   "y": 19.302,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P1",
+   "x": 128.992,
+   "y": 16.381,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P1",
+   "x": 127.679,
+   "y": 16.416,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P1",
+   "x": 128.992,
+   "y": 22.105,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P1",
+   "x": 127.679,
+   "y": 22.09,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P1",
+   "x": 119.578,
+   "y": 18.864,
+   "frente": [
+    0,
+    -1
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P1",
+   "x": 118.899,
+   "y": 18.838,
+   "frente": [
+    0,
+    -1
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P1",
+   "x": 118.899,
+   "y": 19.597,
+   "frente": [
+    0,
+    1
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P1",
+   "x": 119.578,
+   "y": 19.624,
+   "frente": [
+    0,
+    1
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P1",
+   "x": 118.289,
+   "y": 18.236,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "BACHA2"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P1",
+   "x": 118.294,
+   "y": 20.219,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "BACHA2"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P3",
+   "x": 122.51,
+   "y": 19.21,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P3",
+   "x": 121.445,
+   "y": 19.21,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P3",
+   "x": 121.471,
+   "y": 19.889,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P3",
+   "x": 137.388,
+   "y": 23.993,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P3",
+   "x": 137.485,
+   "y": 14.492,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P3",
+   "x": 123.124,
+   "y": 18.64,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P3",
+   "x": 123.151,
+   "y": 19.319,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P3",
+   "x": 124.086,
+   "y": 19.302,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P3",
+   "x": 128.992,
+   "y": 16.381,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P3",
+   "x": 127.679,
+   "y": 16.416,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P3",
+   "x": 128.992,
+   "y": 22.105,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P3",
+   "x": 127.679,
+   "y": 22.09,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P3",
+   "x": 139.426,
+   "y": 14.251,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P3",
+   "x": 139.247,
+   "y": 24.231,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P3",
+   "x": 119.578,
+   "y": 18.864,
+   "frente": [
+    0,
+    -1
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P3",
+   "x": 118.899,
+   "y": 18.838,
+   "frente": [
+    0,
+    -1
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P3",
+   "x": 118.899,
+   "y": 19.597,
+   "frente": [
+    0,
+    1
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P3",
+   "x": 119.578,
+   "y": 19.624,
+   "frente": [
+    0,
+    1
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P3",
+   "x": 137.815,
+   "y": 17.086,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P3",
+   "x": 137.732,
+   "y": 21.286,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P3",
+   "x": 118.411,
+   "y": 18.236,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "BACHA2"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P3",
+   "x": 118.411,
+   "y": 20.223,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "BACHA2"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "PB",
+   "x": 131.964,
+   "y": 22.772,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P2",
+   "x": 119.578,
+   "y": 18.864,
+   "frente": [
+    0,
+    -1
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P2",
+   "x": 118.899,
+   "y": 18.838,
+   "frente": [
+    0,
+    -1
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P2",
+   "x": 118.899,
+   "y": 19.597,
+   "frente": [
+    0,
+    1
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P2",
+   "x": 119.578,
+   "y": 19.624,
+   "frente": [
+    0,
+    1
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P2",
+   "x": 122.51,
+   "y": 19.21,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P2",
+   "x": 121.445,
+   "y": 19.21,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P2",
+   "x": 121.471,
+   "y": 19.889,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bidet",
+   "piso": "P2",
+   "x": 123.124,
+   "y": 18.64,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bidet"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P2",
+   "x": 123.151,
+   "y": 19.319,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P2",
+   "x": 124.086,
+   "y": 19.302,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P2",
+   "x": 128.992,
+   "y": 16.381,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P2",
+   "x": 127.679,
+   "y": 16.416,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "inodoro",
+   "piso": "P2",
+   "x": 128.992,
+   "y": 22.105,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "Inodoro"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P2",
+   "x": 127.679,
+   "y": 22.09,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "Bacha"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P2",
+   "x": 118.289,
+   "y": 18.236,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "BACHA2"
+  },
+  {
+   "tipo": "bacha",
+   "piso": "P2",
+   "x": 118.294,
+   "y": 20.219,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "BACHA2"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P2",
+   "x": 137.388,
+   "y": 23.993,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P2",
+   "x": 137.485,
+   "y": 14.492,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P2",
+   "x": 139.426,
+   "y": 14.251,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P2",
+   "x": 139.247,
+   "y": 24.231,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P2",
+   "x": 137.815,
+   "y": 17.086,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P2",
+   "x": 137.732,
+   "y": 21.286,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P1",
+   "x": 137.388,
+   "y": 23.993,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P1",
+   "x": 137.485,
+   "y": 14.492,
+   "frente": [
+    -1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P1",
+   "x": 139.376,
+   "y": 14.251,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P1",
+   "x": 139.197,
+   "y": 24.231,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P1",
+   "x": 137.815,
+   "y": 17.086,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "EGRE"
+  },
+  {
+   "tipo": "pileta",
+   "piso": "P1",
+   "x": 137.732,
+   "y": 21.286,
+   "frente": [
+    1,
+    0
+   ],
+   "bloque": "EGRE"
+  }
+ ]
+}

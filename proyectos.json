@@ -98,6 +98,14 @@
         "proceso": "san",
         "tam": 580067,
         "mtime": "2026-12-02T19:01:40.120Z"
+      },
+      {
+        "rol": "Planta de arquitectura",
+        "ruta": "04_DOCUMENTACIÓN TÉCNICA/01_ARQUITECTURA/01_XREF/DWG/LIB 3174_ARQ.dwg",
+        "proceso": "arq",
+        "cargado": "2026-12-11T15:21:47.391Z",
+        "tam": 1350972,
+        "mtime": "2026-12-03T14:02:38.000Z"
       }
     ],
     "alb": "lib/alb/albanileria.json",
@@ -130,10 +138,10 @@
         "rol": "Plano de estructura y pases en losa",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/02_ESTRUCTURA/01_ESTRUCTURA/DWG/CDC 3187_ES.dwg",
         "proceso": "es",
-        "cargado": "2026-12-11T14:44:40.304Z",
-        "tam": 1556495,
+        "cargado": "2026-12-11T15:25:35.040Z",
+        "tam": 1557478,
         "auto": true,
-        "mtime": "2026-12-11T14:41:49.000Z"
+        "mtime": "2026-12-11T15:22:18.000Z"
       }
     ]
   }
