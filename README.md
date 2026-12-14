@@ -12,6 +12,17 @@ como la página online: si en la compu está andando el tablero, la página onli
 Cada cambio convierte el archivo en esa compu, rearma el tablero y lo publica (la página online se actualiza en uno
 o dos minutos). Antes de cambiar algo se trae lo último que publicaron los demás.
 
+**Una sola forma de cargar (desde el 14/12/2026):** siempre con el botón **Actualizar** (o el **+**) del menú
+Archivos. No hay actualización automática: cuando alguien guarda un archivo en OneDrive, el menú avisa "Cambió
+después de cargarlo" y se carga con el botón. Pueden cargar las compus de Juan y de Aldana.
+
+**Prueba antes de publicar:** después de armar todo, el tablero compara con lo que había. Si algo cambió de una forma
+rara (piezas o muros que desaparecen, el hormigón que cambia más de 10 %, la instalación con muchos menos caños,
+piezas nuevas sin m³ o avisos nuevos del lector), no publica: el menú muestra qué llamó la atención y se elige
+**Publicar igual** o **Descartar** (vuelve todo como estaba). Lo normal se publica directo.
+
+Una carga solo sube los archivos que arma el tablero (datos, lista de archivos, página): nunca código a medio hacer.
+
 Para instalarlo en una compu nueva:
 
 1. Instalar [Git](https://git-scm.com) y [Node.js](https://nodejs.org).
@@ -25,10 +36,13 @@ Para instalarlo en una compu nueva:
 
 Los archivos subidos desde la compu se guardan en la carpeta `TABLERO` de cada obra en OneDrive.
 
-Si dos compus cargan la misma obra a la vez (por ejemplo, las dos con la actualización automática), la que publica
-segunda toma lo de la otra: si la otra ya cargó la misma versión del archivo, queda la suya; si no, rehace la carga
+Si dos compus cargan la misma obra a la vez, la que publica segunda toma lo de la otra: si la otra ya cargó la misma versión del archivo, queda la suya; si no, rehace la carga
 encima (sin volver a abrir SketchUp o AutoCAD). Nunca queda trabada una carga sin publicar. Si lo que choca son
 cambios de código, no se toca nada y se avisa. Lo que pasó queda en `respaldo/servidor.log`.
+
+**Avance de obra:** lo hecho se marca en Elementos, en la ficha de cada pieza o por piso en la pestaña Avance, y es
+compartido: queda en `docs/avance.json` con la fecha y la compu, y se publica solo (avance.js). Para marcar hace falta
+el tablero andando en la compu; para verlo, cualquier navegador.
 
 Si un archivo se movió de carpeta o se renombró dentro de la obra, el menú lo marca "No está donde se cargó".
 **Revincular** lo apunta a donde está ahora (si el tablero encuentra uno con el mismo nombre, lo sugiere; con

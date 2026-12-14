@@ -141,7 +141,7 @@ async function publicar(mensaje) {
     // Solo se suben los archivos que arma el tablero (datos de las obras, lista de archivos, página). Si en esta compu
     // hay código a medio hacer (alguien programando), una carga no lo publica: antes "git add -A" lo subía mezclado
     // con la carga (pasó el 11/12 con la actualización automática).
-    const cambiados = (await correr('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-uall'], RAIZ)).split(' ').filter(Boolean)
+    const cambiados = (await correr('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-uall'], RAIZ)).split('\0').filter(Boolean)
       .filter(l => /^[ MADRCU?!]{2} /.test(l)).map(l => l.slice(3)).filter(GENERADO);
     if (!cambiados.length) return { publicado: true };
     for (let i = 0; i < cambiados.length; i += 50) await correr('git', ['add', '-A', '--', ...cambiados.slice(i, i + 50)], RAIZ);
@@ -175,7 +175,38 @@ function resumen(id) {
     muros: A ? A.muros.length : 0, superficie: A ? A.muros.reduce((a, m) => a + m.sup, 0) : 0,
     // lo que el lector del modelo no pudo usar (grupos que no conoce): se muestra en el resultado
     avisos: (D && D.avisos) || [],
+    sinM3: D ? D.elementos.filter(e => !(e.vol > 0.0005)).length : 0,
   };
+}
+// ---------- Prueba antes de publicar ----------
+// Después de armar todo en la compu, se compara con lo que había. Si algo cambió de una forma rara (por ejemplo, un
+// plano nuevo que el lector no entiende y deja la instalación casi vacía), no se publica solo: queda armado en esta
+// compu, el menú Archivos muestra qué llamó la atención y se elige publicar igual o descartar (vuelve como estaba).
+function rarezas(a, d) {
+  const R = [], pct = (x, y) => x ? Math.abs(y - x) / x * 100 : 0, f = (n, k = 0) => n.toLocaleString('es-AR', { maximumFractionDigits: k });
+  if (a.elementos >= 10 && d.elementos < a.elementos * 0.9) R.push(`La estructura tiene ${f(a.elementos - d.elementos)} piezas menos (${f(a.elementos)} → ${f(d.elementos)}).`);
+  if (a.hormigon >= 5 && pct(a.hormigon, d.hormigon) > 10) R.push(`El hormigón cambia ${f(pct(a.hormigon, d.hormigon))}% (${f(a.hormigon, 1)} → ${f(d.hormigon, 1)} m³).`);
+  if (a.tramos >= 20 && d.tramos < a.tramos * 0.7) R.push(`La instalación sanitaria tiene muchos menos caños (${f(a.tramos)} → ${f(d.tramos)}): ¿el plano cambió de organización?`);
+  if (a.muros >= 10 && d.muros < a.muros * 0.9) R.push(`La albañilería tiene ${f(a.muros - d.muros)} muros menos (${f(a.muros)} → ${f(d.muros)}).`);
+  if (a.superficie >= 50 && pct(a.superficie, d.superficie) > 15) R.push(`La superficie de muros cambia ${f(pct(a.superficie, d.superficie))}% (${f(a.superficie)} → ${f(d.superficie)} m²).`);
+  if ((d.sinM3 || 0) > (a.sinM3 || 0)) R.push(`Aparecen ${f(d.sinM3 - (a.sinM3 || 0))} pieza${d.sinM3 - (a.sinM3 || 0) === 1 ? '' : 's'} que no suman m³.`);
+  for (const x of d.avisos || []) if (!(a.avisos || []).includes(x) && !/dibujo importado|.dwg/i.test(x)) R.push('El lector avisa: ' + x);
+  return R;
+}
+// La carga que espera que se elija publicar o descartar (una por vez, en la memoria del servidor)
+let enEspera = null;
+async function confirmar(publicarla, avisar = () => {}) {
+  const e = enEspera; if (!e) throw new Error('No hay ninguna carga esperando');
+  enEspera = null;
+  if (!publicarla) {
+    avisar('Descartando: vuelve todo como estaba'); e.volver(); for (const f of e.alDescartar) f();
+    try { await nodo('.', 'armar-tablero.js'); } catch (x) { /* se arma en la próxima */ }
+    return { ok: true, descartado: true, archivo: e.archivo };
+  }
+  avisar('Subiendo la página online');
+  const pub = await publicar(e.mensaje);
+  if (pub.choque) { try { await nodo('.', 'armar-tablero.js'); } catch (x) {} return { ok: true, archivo: e.archivo, antes: e.antes, despues: resumen(e.id), publicado: false, motivo: 'otra compu publicó cambios de la misma obra mientras tanto. Volvé a tocar Actualizar' }; }
+  return { ok: true, archivo: e.archivo, antes: e.antes, despues: e.despues, ...pub };
 }
 
 // Copia el archivo de la carpeta de la obra a la de trabajo y lo convierte (SketchUp → skp.json; DWG → DXF y lectura)
@@ -281,6 +312,12 @@ async function cargarUnaVez(id, indice, avisar, op) {
     const prueba = await nodo('.', 'smoke.js');
     if (!/errores: ninguno/.test(prueba)) throw new Error('El tablero nuevo tiene errores: ' + prueba.trim().split('\n').slice(-2).join(' '));
     const despues = resumen(id);
+    const raro = rarezas(antes, despues);
+    if (raro.length && !op.confirmado) {
+      avisar('Algo cambió de una forma rara: no se publica sin revisar');
+      enEspera = { id, archivo: path.basename(a.ruta), mensaje: `${P.nombre}: cargar ${path.basename(a.ruta)}`, volver, alDescartar: [], antes, despues };
+      return { ok: true, esperando: true, rarezas: raro, archivo: path.basename(a.ruta), antes, despues, respaldo: path.relative(RAIZ, resp) };
+    }
     avisar('Subiendo la página online');
     const pub = await publicar(`${P.nombre}: cargar ${path.basename(a.ruta)}`);
     if (pub.choque) {
@@ -381,6 +418,7 @@ async function agregar(id, ruta, proceso, rolOtro, avisar = () => {}) {
   escribirLista(lista);
   try {
     const r = await actualizar(id, indice, avisar);
+    if (r.esperando && enEspera) enEspera.alDescartar.push(() => escribirLista(copia));
     return { ...r, reemplaza: previo ? path.basename(previo.ruta) : null };
   } catch (e) { escribirLista(copia); try { await nodo('.', 'armar-tablero.js'); } catch (x) {} throw e; }
 }
@@ -428,7 +466,7 @@ async function revincular(id, indice, ruta) {
 
 // Lo que se llama desde afuera trae primero lo último de GitHub (otra compu puede haber cargado algo)
 const conSync = f => async (...a) => { const avisar = a.find(x => typeof x === 'function') || (() => {}); await sincronizar(avisar); return f(...a); };
-module.exports = { _git: { sincronizar, publicar, GENERADO }, actualizar: conSync(actualizar), quitar: conSync(quitar), agregar: conSync(agregar), subir: conSync(subir), revincular: conSync(revincular), buscarMovido, carpeta, opciones, motivoNoQuitar, programas: () => ({ sketchup: SKETCHUP, autocad: ACCORE }) };
+module.exports = { confirmar, hayEnEspera: () => !!enEspera, _git: { sincronizar, publicar, GENERADO, correr, hayGitHub, anotar }, actualizar: conSync(actualizar), quitar: conSync(quitar), agregar: conSync(agregar), subir: conSync(subir), revincular: conSync(revincular), buscarMovido, carpeta, opciones, motivoNoQuitar, programas: () => ({ sketchup: SKETCHUP, autocad: ACCORE }) };
 
 if (require.main === module) {
   const [id, i] = process.argv.slice(2);

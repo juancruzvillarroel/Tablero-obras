@@ -81,6 +81,16 @@ header.obra { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: 
 .arch-alerta { width: 7px; height: 7px; border-radius: 50%; background: #f5c04a; }
 .arch-menu { position: absolute; top: calc(100% + 10px); left: 0; width: min(440px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; background: #111; border: 1px solid #2a2a2a; border-radius: 12px; padding: 6px; z-index: 40; box-shadow: 0 12px 32px rgb(0 0 0 / .35); color: #fff; }
 .arch-menu[hidden] { display: none; }
+/* Alarma de m³: piezas de la estructura que no suman hormigón (rojo) o que suman un volumen aproximado (ámbar) */
+.alarma-m3 { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #5c1f1c; color: #ffc2bd; }
+.alarma-m3.leve { background: #4a3a12; color: #f5d27a; }
+.alarma-m3:hover { filter: brightness(1.2); }
+.alarma-m3:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.alarma-m3[hidden] { display: none; }
+.alarma-item { all: unset; display: grid; gap: 2px; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.alarma-item:hover, .alarma-item:focus-visible { background: #1d1d1d; }
+.alarma-item b { font-size: 13px; } .alarma-item span { font-size: 12px; color: #b5b5b5; }
+.alarma-item.sin-ir { cursor: default; } .alarma-item.sin-ir:hover { background: none; }
 .arch-menu h3 { margin: 6px 10px 8px; font: 600 10.5px var(--f-body); text-transform: uppercase; letter-spacing: .1em; color: #8a8a8a; }
 .arch-item { padding: 10px; border-radius: 8px; display: grid; gap: 3px; }
 .arch-item + .arch-item { border-top: 1px solid #222; border-radius: 0; }
@@ -380,6 +390,8 @@ label.hecho input { width: 16px; height: 16px; accent-color: var(--ink); }
       <button type="button" class="arch-boton" id="archBoton" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.75h5.5L13 5.25v9H4z"/><path d="M9.5 1.75v3.5H13"/></svg>Archivos<span class="arch-alerta" id="archAlerta" hidden></span><svg class="flecha" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></button>
       <div class="arch-menu" id="archMenu" role="dialog" aria-label="Archivos de la obra" hidden></div>
     </div>
+    <div class="arch-sel"><button type="button" class="alarma-m3" id="alarmaM3" aria-haspopup="true" aria-expanded="false" hidden></button>
+      <div class="arch-menu" id="alarmaMenu" role="dialog" aria-label="Elementos que no suman m³" hidden></div></div>
     <div class="kpis" id="kpis"></div>
   </header>
 
@@ -419,7 +431,14 @@ label.hecho input { width: 16px; height: 16px; accent-color: var(--ink); }
 // El tablero trae varios edificios. El elegido se recuerda en este navegador y cambiar de proyecto recarga la página,
 // porque toda la escena se arma una sola vez al abrir. Cada proyecto guarda su avance y sus ediciones por separado.
 const PROYECTOS = /*PROYECTOS*/[];
-const ARMADO = /*ARMADO*/null;   // cuándo se armó el tablero (cuándo se revisaron las fechas de los archivos)
+const ARMADO = /*ARMADO*/null;
+// Avance de obra compartido (docs/avance.json, ver avance.js): { obra: { id: { h, f, por } } }. Viene con la página y se
+// actualiza al abrir con lo último (de la compu si está el tablero andando; si no, del archivo publicado).
+let AVANCE = /*AVANCE*/{};
+// El tablero de la compu de quien mira: el mismo servidor en localhost; desde la página online, http://localhost:5180
+const SERVIDOR = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '' : 'http://localhost:5180';
+// % hormigonado de una obra según el avance compartido (para la lista de obras)
+const pctObra = p => { const A = AVANCE[p.id] || {}, E = (p.datos && p.datos.elementos) || []; const t = E.reduce((s, e) => s + e.vol, 0), h = E.filter(e => A[e.id] && A[e.id].h).reduce((s, e) => s + e.vol, 0); return t ? h / t * 100 : 0; };   // cuándo se armó el tablero (cuándo se revisaron las fechas de los archivos)
 const PROY = (() => {
   let id = null; try { id = localStorage.getItem('tablero.proyecto'); } catch (e) {}
   return PROYECTOS.find(p => p.id === id) || PROYECTOS[0];
@@ -453,7 +472,9 @@ const EL = D.elementos; const porId = Object.fromEntries(EL.map(e => [e.id, e]))
 $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.nombre;
 // Cambiar de obra: la flecha junto al nombre abre la lista. Se cierra con Esc o tocando afuera.
 { const b = $('#proyBoton'), m = $('#proyMenu');
-  m.innerHTML = PROYECTOS.map(p => `<button type="button" role="menuitem" data-proy="${p.id}"><b>${esc(p.nombre)}</b><small>${esc(p.descripcion || '')}</small>${p === PROY ? '<span class="tilde" aria-label="Obra abierta">✓</span>' : ''}</button>`).join('');
+  // la lista se vuelve a pintar cuando llega el avance compartido (muestra el % hormigonado de cada obra)
+  window.pintarMenuObras = () => { m.innerHTML = PROYECTOS.map(p => `<button type="button" role="menuitem" data-proy="${p.id}"><b>${esc(p.nombre)}</b><small>${esc(p.descripcion || '')}${pctObra(p) >= 0.5 ? ` · <b>${fmt(pctObra(p), 0)}% hormigonado</b>` : ''}</small>${p === PROY ? '<span class="tilde" aria-label="Obra abierta">✓</span>' : ''}</button>`).join(''); };
+  pintarMenuObras();
   const abrirMenu = si => { m.hidden = !si; b.setAttribute('aria-expanded', si); if (si) m.querySelector('button')?.focus(); };
   b.onclick = ev => { ev.stopPropagation(); abrirMenu(m.hidden); };
   m.onclick = ev => { const it = ev.target.closest('[data-proy]'); if (!it) return; abrirMenu(false);
@@ -488,7 +509,10 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
   }
   const progreso = () => `<div class="arch-prog"><span class="giro" aria-hidden="true"></span><span>${esc(trabajo.pasos[trabajo.pasos.length - 1] || 'Empezando')}…</span></div>`;
   const publicadoTxt = r => r && r.sinCambios ? '<br>Otra compu ya había cargado esta versión: no hacía falta hacer nada.' : r && r.nota ? '<br>' + esc(r.nota[0].toUpperCase() + r.nota.slice(1)) + '.' : r && r.publicado ? '<br>Publicado: la página online se actualiza en uno o dos minutos.' : r && r.motivo ? '<br>No se publicó en la página online: ' + esc(r.motivo) + '.' : '';
-  const final = () => trabajo.ok ? `<div class="arch-prog ok">${trabajo.resultado && trabajo.resultado.pendiente ? 'Agregado a la lista.' : 'Listo.'} ${EN_LA_COMPU ? 'Recargando el tablero…' : ''}<br>${resultadoTxt(trabajo.resultado)}${publicadoTxt(trabajo.resultado)}${EN_LA_COMPU ? '' : '<br><button type="button" class="arch-act" id="archRecargar" style="margin-top:6px">Recargar la página</button>'}</div>`
+  // Carga que encontró algo raro: queda armada en la compu que la hizo, esperando publicar o descartar
+  const esperando = () => `<div class="arch-prog mal" style="display:block"><b>Antes de publicar, revisá esto:</b><ul style="margin:6px 0 6px 18px;padding:0">${(trabajo.resultado.rarezas || []).map(r => `<li>${esc(r)}</li>`).join('')}</ul>${resultadoTxt(trabajo.resultado)}
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${local ? '<button type="button" class="arch-act" id="archPublicar">Publicar igual</button><button type="button" class="arch-act secundario" id="archDescartar">Descartar (vuelve como estaba)</button>' : '<span>Se decide desde la compu que hizo la carga.</span>'}</div></div>`;
+  const final = () => trabajo.esperando ? esperando() : trabajo.ok && trabajo.resultado && trabajo.resultado.descartado ? `<div class="arch-prog ok">Descartado: el tablero quedó como estaba.</div>` : trabajo.ok ? `<div class="arch-prog ok">${trabajo.resultado && trabajo.resultado.pendiente ? 'Agregado a la lista.' : 'Listo.'} ${EN_LA_COMPU ? 'Recargando el tablero…' : ''}<br>${resultadoTxt(trabajo.resultado)}${publicadoTxt(trabajo.resultado)}${EN_LA_COMPU ? '' : '<br><button type="button" class="arch-act" id="archRecargar" style="margin-top:6px">Recargar la página</button>'}</div>`
     : `<div class="arch-prog mal">No se pudo: ${esc(trabajo.error)}. El tablero sigue como estaba.</div>`;
   // Sin el tablero andando en esta compu: cómo tenerlo (para subir, actualizar o quitar hace falta)
   const sinTablero = () => `<div class="arch-agregar"><b>El tablero de tu compu no está abierto</b><span class="arch-pie" style="margin:0">Hace falta el tablero andando en tu compu, con SketchUp y AutoCAD (la conversión la hace tu compu).
@@ -537,7 +561,7 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
     if (EN_LA_COMPU) location.reload(); else revisar();
   }
   function pintarMenu() {
-    const enCurso = trabajo && !trabajo.fin;
+    const enCurso = !!(trabajo && (!trabajo.fin || trabajo.esperando));
     m.innerHTML = `<div class="arch-cab"><h3>Archivos de la obra</h3><button type="button" class="arch-plus" id="archMas" title="Subir un archivo" aria-label="Subir un archivo"${enCurso ? ' disabled' : ''}>+</button></div>` + (A.length ? A.map((a, i) => {
       const [cl, tx] = EST[a.estado] || EST['al dia'];
       const esto = mio() && trabajo.tipo !== 'agregar' && trabajo.indice === i;
@@ -559,11 +583,11 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
       const tacho = `<button type="button" class="arch-tacho" data-quitar="${i}"${!local || enCurso || a.noQuitar ? ' aria-disabled="true"' : ''} title="${esc(motivo)}" aria-label="Quitar ${esc(a.nombre)}">${TACHO}</button>`;
       return `<div class="arch-item"><span class="arch-tit"><span class="rol">${esc(a.rol)}</span>${tacho}</span><span class="nom">${esc(a.nombre)}</span><span class="carp">${esc(a.carpeta)}${a.leido ? ' · leído desde ' + esc(a.leido) : ''}</span>
         <span class="fechas"><span>Modificado <b>${a.modificado ? fecha(a.modificado) : '—'}</b></span><span>Cargado <b>${fecha(a.cargado)}</b></span></span>
-        <span class="arch-fila"><span class="arch-estado ${cl}">${a.estado === 'falta' ? 'No está donde se cargó' : tx}</span>${accion}</span>${a.estado === 'falta' && local && a.movido ? `<span class="carp">Lo encontré en <b style="color:#ddd">${esc(a.movido.carpeta || 'la carpeta de la obra')}</b> (modificado ${fecha(a.movido.modificado)}): parece que se movió.</span>` : ''}${panelRevinc(i)}${a.auto ? '<span class="carp">Se actualiza solo cuando cambia en OneDrive, si el tablero está andando en alguna compu.</span>' : ''}${(a.parecidos || []).map(p => `<span class="carp">En la carpeta hay <b style="color:#ddd">${esc(p.nombre)}</b> (modificado ${fecha(p.modificado)}), quizás una copia de OneDrive.</span>`).join('')}</div>`;
+        <span class="arch-fila"><span class="arch-estado ${cl}">${a.estado === 'falta' ? 'No está donde se cargó' : tx}</span>${accion}</span>${a.estado === 'falta' && local && a.movido ? `<span class="carp">Lo encontré en <b style="color:#ddd">${esc(a.movido.carpeta || 'la carpeta de la obra')}</b> (modificado ${fecha(a.movido.modificado)}): parece que se movió.</span>` : ''}${panelRevinc(i)}${(a.parecidos || []).map(p => `<span class="carp">En la carpeta hay <b style="color:#ddd">${esc(p.nombre)}</b> (modificado ${fecha(p.modificado)}), quizás una copia de OneDrive.</span>`).join('')}</div>`;
     }).join('') : '<p class="arch-pie">Sin archivos registrados.</p>') +
       panelAgregar() + (!local && !agregando && sinServidor && EN_LA_COMPU ? sinTablero() : '') +
       `<p class="arch-pie">${local ? `Fechas revisadas recién en ${EN_LA_COMPU ? 'esta compu' : 'tu compu (' + esc(info.compu || '') + ')'}. Subir, actualizar y quitar guardan un respaldo: si algo falla, queda todo como estaba. Quitar saca el archivo del tablero; el archivo en OneDrive no se borra.` : `Fechas revisadas al armar el tablero${ARMADO ? ', el ' + fecha(ARMADO) : ''}.`}</p>`;
-    $('#archAlerta').hidden = !A.some(a => a.estado === 'cambio' || a.estado === 'falta');
+    $('#archAlerta').hidden = !(trabajo && trabajo.esperando) && !A.some(a => a.estado === 'cambio' || a.estado === 'falta');
     m.querySelectorAll('[data-actualizar]').forEach(x => x.onclick = () => { if (x.getAttribute('aria-disabled') === 'true') { agregando = { q: '', lista: null, sel: null }; pintarMenu(); return; } pedir('/api/actualizar', { indice: +x.dataset.actualizar }); });
     m.querySelectorAll('[data-quitar]').forEach(x => x.onclick = () => {
       if (x.getAttribute('aria-disabled') === 'true') { if (!local) { agregando = { q: '', lista: null, sel: null }; pintarMenu(); } else alert(x.title); return; }
@@ -576,6 +600,8 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
     const bRev = m.querySelector('#archBuscarRev');
     if (bRev) bRev.oninput = () => { revinc.q = bRev.value; const pos = bRev.selectionStart; pintarMenu(); const nb = m.querySelector('#archBuscarRev'); nb.focus(); nb.setSelectionRange(pos, pos); };
     const mas = m.querySelector('#archMas'); if (mas) mas.onclick = () => agregando ? (agregando = null, pintarMenu()) : abrirAgregar();
+    const pub = m.querySelector('#archPublicar'); if (pub) pub.onclick = () => pedir('/api/confirmar', { publicar: true });
+    const desc = m.querySelector('#archDescartar'); if (desc) desc.onclick = () => { if (confirm('¿Descartar esta carga? El tablero vuelve a como estaba antes de cargar el archivo.')) pedir('/api/confirmar', { publicar: false }); };
     const rec = m.querySelector('#archRecargar'); if (rec) rec.onclick = () => location.reload();
     const cerrar = m.querySelector('#archCerrarAgr'); if (cerrar) cerrar.onclick = () => { agregando = null; pintarMenu(); };
     // archivo de la compu: elegido o arrastrado
@@ -625,7 +651,7 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
       const j = await r.json(); local = true; sinServidor = false; A = j.proyectos[PROY.id] || A; opciones = (j.opciones || {})[PROY.id] || [];
       info = { compu: j.compu, programas: j.programas || {}, carpeta: (j.carpetas || {})[PROY.id] };
       // Lo que terminó antes de abrir esta página ya está a la vista: solo se muestra lo que sigue en curso o terminó ahora.
-      if (!trabajo || trabajo.fin) trabajo = j.trabajo && (!j.trabajo.fin || j.trabajo.fin > CARGA) ? j.trabajo : (trabajo && trabajo.fin > CARGA ? trabajo : null);
+      if (!trabajo || trabajo.fin) trabajo = j.trabajo && (!j.trabajo.fin || j.trabajo.esperando || j.trabajo.fin > CARGA) ? j.trabajo : (trabajo && trabajo.fin > CARGA ? trabajo : null);
       if (trabajo && !trabajo.fin) seguir();
       pintarMenu();
     } catch (e) {
@@ -662,7 +688,7 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
       if (!m.hidden) pintarMenu();
       if (trabajo && trabajo.fin) {
         clearInterval(sondeo);
-        if (trabajo.ok && mio()) { abrirArch(true); if (EN_LA_COMPU) setTimeout(() => location.reload(), 5000); } else revisar();
+        if (trabajo.ok && mio()) { abrirArch(true); if (EN_LA_COMPU && !trabajo.esperando) setTimeout(() => location.reload(), 5000); } else revisar();
       }
     }, 1500);
   }
@@ -681,10 +707,20 @@ let cuantias = { ...CUANTIA_DEF, ...leer('cuantias', {}) };
 let precios = leer('precios', { hormigon: '', encofrado: '', acero: '' });
 let desperdicio = leer('desperdicio', 5);
 // Avance de obra: cada elemento de cualquier rubro está hecho o no (se tilda en Elementos o en su ficha).
-const hechos = leer('hechos', {});
+// Se marca en Elementos, en la ficha de cada elemento o por nivel en la pestaña Avance, y lo ven todos: queda en el
+// avance compartido con la fecha y la compu. Lo que se había marcado antes solo en este navegador queda en
+// hechosLocales, para poder compartirlo desde la pestaña Avance.
+const hechos = {}, hechoMeta = {};
+function cargarAvance() {
+  for (const k of Object.keys(hechos)) delete hechos[k];
+  for (const k of Object.keys(hechoMeta)) delete hechoMeta[k];
+  for (const [id, v] of Object.entries(AVANCE[PROY.id] || {})) { hechoMeta[id] = v; if (v.h) hechos[id] = true; }
+}
+cargarAvance();
+const hechosLocales = leer('hechos', {});
 // Elementos apagados a mano con el ojo de la lista o de la ficha (por obra y por navegador). No se ven ni se cuentan.
 const ocultos = new Set(leer('ocultos', []));
-{ const viejos = leer('estados', null); if (viejos) { for (const [id, v] of Object.entries(viejos)) if (v === 'hormigonado') hechos[id] = true; } }
+{ const viejos = leer('estados', null); if (viejos) { for (const [id, v] of Object.entries(viejos)) if (v === 'hormigonado') hechosLocales[id] = true; } }
 const hecho = id => !!hechos[id];
 const est = id => hecho(id) ? 'hormigonado' : 'pendiente';
 const acero = e => e.vol * (cuantias[e.t] || 0);
@@ -1081,9 +1117,8 @@ function elegir(id, enfocar = false, sumar = false) {
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && hayEleccion()) elegir(null); });
 
 // ---------- Pestañas ----------
-// La pestaña Avance está guardada por ahora: su panel (#p-avance) se sigue armando oculto, así que para volver
-// a mostrarla alcanza con sumar ['avance', 'Avance'] a esta lista.
-const PEST = [['resumen', 'Resumen'], ['elementos', 'Elementos'], ['computo', 'Estructura H°A'], ['albanileria', 'Albañilería'], ['sanitaria', 'Sanitaria']];
+// Avance: lo hecho de la obra (compartido). Mientras está abierta, en el modelo lo que falta se ve transparente.
+const PEST = [['resumen', 'Resumen'], ['avance', 'Avance'], ['elementos', 'Elementos'], ['computo', 'Estructura H°A'], ['albanileria', 'Albañilería'], ['sanitaria', 'Sanitaria']];
 let pestana = 'resumen';
 for (const [k, n] of PEST) {
   const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 't-' + k; b.dataset.k = k;
@@ -1096,7 +1131,7 @@ function abrir(k) {
   PEST.forEach(([x]) => { $('#t-' + x).setAttribute('aria-selected', x === k); $('#p-' + x).hidden = x !== k; });
   ponerModo(k === 'avance' ? 'avance' : 'tipo');
   // Al abrir una pestaña se recalcula con lo que está a la vista en ese momento.
-  if (k === 'avance') refrescarAvance(); else if (k === 'sanitaria') refrescarSanitaria(); else if (k === 'resumen') refrescarResumen();
+  if (k === 'avance') { refrescarAvance(); traerAvance(); } else if (k === 'sanitaria') refrescarSanitaria(); else if (k === 'resumen') refrescarResumen();
   if (k === 'albanileria') refrescarAlbanileria();
 }
 
@@ -2346,9 +2381,43 @@ const activo = id => !!porId[id] && EL.includes(porId[id]);
 const descActivos = e => (e.desc || []).filter(d => d.con === e.id || activo(d.con));
 // Nunca por debajo de cero: una pieza que queda entera adentro de otra no descuenta más de lo que tiene (igual que en superposiciones.js)
 function recalcularNetos() { for (const e of EL) { const vb = e.volBruto ?? e.vol; e.vol = Math.max(0, Math.round((vb - descActivos(e).reduce((s, d) => s + d.vol, 0)) * 1000) / 1000); } }
+// ---------- Alarma de m³ ----------
+// Piezas de la estructura que no suman hormigón: sin volumen en el modelo, o enteras adentro de otra (se les
+// descuenta todo). También los grupos del modelo que el lector no cuenta (avisos de la carga). Las que no son un sólido
+// cerrado sí suman, pero con un volumen aproximado: van aparte, como "para revisar".
+function piezasSinM3() {
+  const L = [];
+  for (const e of EL) {
+    const vb = e.volBruto ?? e.vol, niv = NIV[nivIdx[e.l]] ? NIV[nivIdx[e.l]].corto : e.l;
+    if (!(vb > 0.0005)) L.push({ id: e.id, grave: true, nom: e.n + ' · ' + niv, txt: 'No tiene volumen en el modelo: la pieza está vacía o mal armada en el SketchUp.' });
+    else if (!(e.vol > 0.0005)) { const d = descActivos(e).sort((a, b) => b.vol - a.vol)[0]; L.push({ id: e.id, grave: true, nom: e.n + ' · ' + niv, txt: `Queda entera adentro de ${d && porId[d.con] ? porId[d.con].n : 'otra pieza'}: se descuenta todo y no suma (${fmt(vb, 3)} m³ en el modelo).` }); }
+    else if (e.dud) L.push({ id: e.id, grave: false, nom: e.n + ' · ' + niv, txt: 'No es un sólido cerrado en el SketchUp: el volumen es aproximado (' + fmt(e.vol, 3) + ' m³).' });
+  }
+  // Los dibujos de CAD importados en el SketchUp (.dwg) son líneas, no piezas: nunca suman m³ y no van en la alarma
+  for (const a of (D.avisos || []).filter(a => !/dibujo importado|\.dwg/i.test(a))) L.push({ id: null, grave: true, nom: 'Modelo de estructura', txt: a + ': esas piezas no suman m³.' });
+  return L;
+}
+function refrescarAlarma() {
+  const b = $('#alarmaM3'), m = $('#alarmaMenu'), L = piezasSinM3(), g = L.filter(x => x.grave).length;
+  b.hidden = !L.length; if (!L.length) { m.hidden = true; return; }
+  b.className = 'alarma-m3' + (g ? '' : ' leve');
+  b.innerHTML = g ? `⚠ ${g} sin m³` : `${L.length} para revisar`;
+  b.title = g ? `${g} pieza${g === 1 ? '' : 's'} de la estructura no suma${g === 1 ? '' : 'n'} hormigón` : 'Piezas con el volumen aproximado';
+  const fila = x => `<button type="button" class="alarma-item${x.id ? '' : ' sin-ir'}"${x.id ? ` data-ir="${esc(x.id)}"` : ''}><b style="color:${x.grave ? '#ff9a92' : '#f5d27a'}">${esc(x.nom)}</b><span>${esc(x.txt)}</span></button>`;
+  const G = L.filter(x => x.grave), Lv = L.filter(x => !x.grave);
+  m.innerHTML = `<div class="arch-cab"><h3>Cómputo de hormigón</h3></div>` +
+    (G.length ? `<p class="arch-pie" style="margin:4px 10px">No suman m³ (${G.length}): conviene corregirlas en el SketchUp.</p>${G.map(fila).join('')}` : '') +
+    (Lv.length ? `<p class="arch-pie" style="margin:10px 10px 4px">Para revisar (${Lv.length}): suman, pero aproximado.</p>${Lv.map(fila).join('')}` : '') +
+    `<p class="arch-pie">Tocá una pieza para verla en el modelo.</p>`;
+  m.querySelectorAll('[data-ir]').forEach(x => x.onclick = () => { m.hidden = true; b.setAttribute('aria-expanded', 'false'); const e = porId[x.dataset.ir]; if (e && typeof visibleNivel === 'function' && !visibleNivel(e.l)) elegirNivel(null); if (ocultos.has(x.dataset.ir)) ponerOcultos([x.dataset.ir], false); elegir(x.dataset.ir, true); });
+}
+{ const b = $('#alarmaM3'), m = $('#alarmaMenu');
+  b.onclick = ev => { ev.stopPropagation(); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); };
+  m.onkeydown = ev => { if (ev.key === 'Escape') { m.hidden = true; b.setAttribute('aria-expanded', 'false'); b.focus(); } };
+  document.addEventListener('pointerdown', ev => { if (!m.hidden && !ev.target.closest('#alarmaMenu') && ev.target !== b) { m.hidden = true; b.setAttribute('aria-expanded', 'false'); } }); }
 function refrescarTodo() {
   recalcularNetos();
-  pintar(); refrescarKpis(); refrescarElementos(); refrescarAvance(); refrescarComputo(); refrescarResumen();
+  pintar(); refrescarKpis(); refrescarElementos(); refrescarAvance(); refrescarComputo(); refrescarResumen(); refrescarAlarma();
   if (pestana === 'albanileria') refrescarAlbanileria(); if (pestana === 'sanitaria') refrescarSanitaria();
 }
 function deshacer() { const a = historial.pop(); if (!a) { avisoBreve('No hay nada para deshacer'); return; } a.deshacer(); rehechos.push(a); refrescarTodo(); botonesHistorial(); avisoBreve('Deshecho: ' + a.nombre); }
@@ -3059,10 +3128,35 @@ function itemsObra() {
   return it;
 }
 function avanceDe(lista) { const t = lista.reduce((a, i) => a + i.cant, 0), h = lista.filter(i => hecho(i.id)).reduce((a, i) => a + i.cant, 0); return { t, h, pct: t ? h / t * 100 : 0 }; }
-function marcarHecho(ids, valor) {
-  ids.forEach(id => { if (valor) hechos[id] = true; else delete hechos[id]; });
-  guardar('hechos', hechos);
-  pintar(); refrescarKpis(); refrescarAvance(); refrescarElementos(); if (seleccion) { refrescarResumen(); if (pestana === 'albanileria') refrescarAlbanileria(); if (pestana === 'sanitaria') refrescarSanitaria(); }
+function refrescarHechos() { if (window.pintarMenuObras) pintarMenuObras(); pintar(); refrescarKpis(); refrescarAvance(); refrescarElementos(); if (seleccion) { refrescarResumen(); if (pestana === 'albanileria') refrescarAlbanileria(); if (pestana === 'sanitaria') refrescarSanitaria(); } }
+// Se marca enseguida en pantalla y se manda al tablero de la compu, que lo guarda y lo publica. Sin el tablero andando
+// en la compu no se puede marcar (igual que subir archivos): se vuelve atrás y se avisa.
+async function marcarHecho(ids, valor) {
+  ids = ids.filter(id => !!hechos[id] !== !!valor); if (!ids.length) return;
+  const antes = ids.map(id => [id, hechoMeta[id]]), f = new Date().toISOString();
+  ids.forEach(id => { if (valor) hechos[id] = true; else delete hechos[id]; hechoMeta[id] = { h: !!valor, f, por: 'esta compu (sin publicar)' }; });
+  refrescarHechos();
+  try {
+    const r = await fetch(SERVIDOR + '/api/avance', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tablero': '1' }, body: JSON.stringify({ proyecto: PROY.id, ids, hecho: !!valor }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'no se pudo');
+    AVANCE[PROY.id] = j.obra; cargarAvance(); avancePend = j.pendientes; refrescarHechos();
+  } catch (e) {
+    for (const [id, m] of antes) { if (m) hechoMeta[id] = m; else delete hechoMeta[id]; if (m && m.h) hechos[id] = true; else delete hechos[id]; }
+    refrescarHechos();
+    alert(e.message === 'Failed to fetch' ? 'Para marcar lo hecho hace falta el tablero andando en tu compu (acceso directo "Tablero de obras" del escritorio). Lo marcado lo ven todos.' : 'No se pudo marcar: ' + e.message);
+  }
+}
+let avancePend = 0;
+// Lo último del avance: del tablero de la compu (incluye lo que falta publicar) o, si no está, del archivo publicado
+async function traerAvance() {
+  try {
+    const r = await fetch(SERVIDOR + '/api/avance', { cache: 'no-store' }); if (!r.ok) throw 0;
+    const j = await r.json(); AVANCE = j.avance || AVANCE; avancePend = j.pendientes || 0;
+  } catch (e) {
+    if (!SERVIDOR) return;   // en la compu sin servidor: queda lo que vino con la página
+    try { const r = await fetch('avance.json?' + Date.now(), { cache: 'no-store' }); if (r.ok) AVANCE = await r.json(); } catch (x) { return; }
+  }
+  cargarAvance(); refrescarHechos();
 }
 // Prender o apagar elementos (ojo de la lista y de la ficha). Lo apagado no se ve en el modelo ni suma en los cómputos.
 const OJO = on => on
@@ -3078,7 +3172,7 @@ function ponerOcultos(ids, ocultar) {
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-ojo]'); if (!b) return; ev.stopPropagation(); ev.preventDefault(); ponerOcultos([b.dataset.ojo], !ocultos.has(b.dataset.ojo)); });
 // Tilde de "hecho" en cualquier ficha o lista
 document.addEventListener('change', ev => { const c = ev.target.closest('[data-hecho]'); if (c) marcarHecho([c.dataset.hecho], c.checked); });
-const casillaHecho = id => `<div style="display:flex;gap:8px;flex-wrap:wrap"><label class="hecho"><input type="checkbox" data-hecho="${id}"${hecho(id) ? ' checked' : ''}> Hecho</label><button type="button" class="btn" data-ojo="${id}" title="Apagarlo en el modelo: deja de verse y de sumar en los cómputos">Ocultar</button><button type="button" class="btn" data-eliminar="${id}" title="Tecla Supr · Ctrl+Z deshace">Eliminar</button></div>`;
+const casillaHecho = id => `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="hecho"><input type="checkbox" data-hecho="${id}"${hecho(id) ? ' checked' : ''}> Hecho</label>${hechoMeta[id] ? `<span class="nota" style="margin:0">${hechoMeta[id].h ? 'Marcado' : 'Desmarcado'} el ${new Date(hechoMeta[id].f).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} · ${esc(hechoMeta[id].por || '')}</span>` : ''}<button type="button" class="btn" data-ojo="${id}" title="Apagarlo en el modelo: deja de verse y de sumar en los cómputos">Ocultar</button><button type="button" class="btn" data-eliminar="${id}" title="Tecla Supr · Ctrl+Z deshace">Eliminar</button></div>`;
 
 // Pestaña Elementos: rubro > nivel > elementos
 let filtroTexto = '', soloPendientes = false;
@@ -3134,7 +3228,9 @@ function marcarFilaSel() { document.querySelectorAll('#listaObra tr[data-id]').f
 // Pestaña Avance
 function refrescarAvance() {
   const todos = itemsObra().filter(i => i.cant > 0 && seCuenta(i.id)).map(i => ({ ...i, cant: i.cant * factorId(i.id) }));
-  let h = `<section><p class="nota" style="margin:0">${hayOculto() ? '<b>Solo lo visible:</b> el avance suma lo que está a la vista en el modelo. ' : ''}En el modelo, mientras estás en esta pestaña, lo que no está hecho se ve transparente. Tildá lo hecho desde <b>Elementos</b> o desde la ficha de cada elemento.</p></section>`;
+  let h = `<section><p class="nota" style="margin:0">${hayOculto() ? '<b>Solo lo visible:</b> el avance suma lo que está a la vista en el modelo. ' : ''}En el modelo, mientras estás en esta pestaña, lo hecho se ve con su color y lo que falta, transparente. Tildá lo hecho desde <b>Elementos</b>, desde la ficha de cada elemento o por nivel acá abajo: lo ven todos.</p></section>`;
+  const locales = Object.keys(hechosLocales).filter(id => !hechoMeta[id] && (porId[id] || SANP[id]));
+  if (locales.length) h += `<section class="aviso"><span>Tenés <b>${locales.length}</b> elemento${locales.length === 1 ? '' : 's'} marcado${locales.length === 1 ? '' : 's'} como hecho${locales.length === 1 ? '' : 's'} solo en este navegador (de antes de compartir el avance).</span><button class="btn prim" type="button" id="compartirLocales">Compartirlos</button></section>`;
   for (const [r, nombre, un] of RUBROS) {
     const L = todos.filter(i => i.rubro === r), a = avanceDe(L);
     h += `<section class="avance-total"><h2>${nombre}</h2>
@@ -3144,8 +3240,9 @@ function refrescarAvance() {
         return `<div class="fila-av"><span>${esc(n.corto)}</span><div class="barra-av"><i style="width:${x.pct}%;background:var(--ok)"></i></div><span class="pct">${fmt(x.pct, 0)}%</span>
           <button type="button" class="btn" data-av="${r}|${n.id}|${x.pct < 100 ? 1 : 0}">${x.pct < 100 ? 'Marcar todo' : 'Desmarcar'}</button></div>`; }).join('')}</div></section>`;
   }
-  h += `<p class="nota">Prototipo: el avance se guarda solo en este navegador. En la app quedaría en la base, con fecha y quién lo marcó.</p>`;
+  h += `<p class="nota">El avance es compartido: lo que se marca se guarda con la fecha y la compu, y se publica en la página online en uno o dos minutos.${avancePend ? ` En esta compu hay ${avancePend} cambio${avancePend === 1 ? '' : 's'} esperando para publicarse.` : ''} Para marcar hace falta el tablero andando en la compu.</p>`;
   $('#p-avance').innerHTML = h;
+  $('#compartirLocales')?.addEventListener('click', async () => { const ids = Object.keys(hechosLocales).filter(id => !hechoMeta[id] && (porId[id] || SANP[id])); await marcarHecho(ids, true); if (ids.every(id => hechoMeta[id] && !/sin publicar/.test(hechoMeta[id].por || ''))) { for (const id of ids) delete hechosLocales[id]; guardar('hechos', hechosLocales); refrescarAvance(); } });
   $('#p-avance').querySelectorAll('[data-av]').forEach(b => b.onclick = () => { const [r, n, v] = b.dataset.av.split('|'); marcarHecho(itemsObra().filter(i => i.rubro === r && i.nivel === n).map(i => i.id), v === '1'); });
 }
 
@@ -3643,7 +3740,7 @@ armarElementos(); armarComputo(); armarSanitaria(); armarCapas(); aplicarCapas()
 // Link directo a una vista: #sanitaria, #computo, #avance, #elementos.
 function porHash() { const k = location.hash.slice(1); if (PEST.some(p => p[0] === k)) abrir(k); }
 addEventListener('hashchange', porHash);
-refrescarKpis(); refrescarResumen(); refrescarElementos(); refrescarComputo(); refrescarAvance(); pintar();
+refrescarKpis(); refrescarResumen(); refrescarElementos(); refrescarComputo(); refrescarAvance(); pintar(); traerAvance(); refrescarAlarma();
 porHash();
 renderer.setClearColor(css('--canvas'));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { renderer.setClearColor(css('--canvas')); pintar(); });

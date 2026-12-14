@@ -8,6 +8,9 @@
 //   POST /api/agregar             { proyecto, ruta, proceso, rol }: suma un archivo de la carpeta de la obra
 //   GET  /api/movido?proyecto=&indice=   dónde puede estar un archivo que se movió de carpeta
 //   POST /api/revincular          { proyecto, indice, ruta }: apunta ese archivo a su nueva ubicación (sin convertirlo)
+//   POST /api/confirmar           { publicar }: la carga que encontró algo raro se publica igual o se descarta
+//   GET  /api/avance              avance de obra compartido (lo publicado más lo que falta publicar en esta compu)
+//   POST /api/avance              { proyecto, ids, hecho }: marca elementos como hechos o no (avance.js lo publica)
 //   POST /api/subir               el archivo en el cuerpo; X-Proyecto, X-Nombre, X-Proceso, X-Rol: sube un archivo
 //                                 desde la compu (va a la carpeta TABLERO de la obra en OneDrive) y lo carga
 // Solo escucha en 127.0.0.1 y solo atiende pedidos hechos a localhost. Los POST piden el encabezado X-Tablero, que
@@ -20,10 +23,19 @@ const MAX_SUBIDA = 300 * 1024 * 1024;
 const ARCHIVO = path.join(__dirname, 'argerich-estructura.html');
 const PUERTO = 5180;
 let trabajo = null;   // { proyecto, indice, archivo, pasos: [], fin, ok, error, resultado }
+// Avance de obra: un solo módulo para todo el servidor (tiene la espera para publicar). Mientras hay una carga de
+// archivos en curso no publica (las dos usan git).
+// Una carga que encontró algo raro queda armada en la compu esperando que se elija publicar o descartar
+// (POST /api/confirmar). Mientras tanto no se puede cargar otra cosa. moduloEspera: el actualizar.js que la armó (el
+// servidor vuelve a leer actualizar.js en cada pedido; la carga en espera vive en esa copia).
+let moduloEspera = null;
+const ocupado = () => !!(trabajo && (!trabajo.fin || trabajo.esperando));
+const terminado = (t, A) => r => { t.ok = true; t.resultado = r; if (r && r.esperando) { t.esperando = true; moduloEspera = A; } };
+const AV = require('./avance.js'); AV.ponerOcupado(() => !!(trabajo && !trabajo.fin)); AV.arrancar();
 
 const json = (res, cod, obj) => { res.writeHead(cod, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 function leerBinario(req, max) { return new Promise((ok, mal) => { const partes = []; let n = 0; req.on('data', c => { n += c.length; if (n > max) { mal(new Error('El archivo es demasiado grande')); req.destroy(); } else partes.push(c); }); req.on('end', () => ok(Buffer.concat(partes))); req.on('error', mal); }); }
-function leerCuerpo(req) { return new Promise(ok => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e4) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); }); }
+function leerCuerpo(req) { return new Promise(ok => { let b = ''; req.on('data', c => { b += c; if (b.length > 2e6) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); }); }
 const fresco = m => { delete require.cache[require.resolve(m)]; return require(m); };
 
 // Un error en un pedido (por ejemplo, un archivo de OneDrive bloqueado justo cuando se guarda desde SketchUp o
@@ -61,7 +73,11 @@ function revisarAuto() {
     }
   } catch (err) { anotar('actualización automática:', err); }
 }
-setInterval(revisarAuto, 120e3); setTimeout(revisarAuto, 20e3);
+// Apagada desde el 14/12/2026 (decisión de Juan): con dos compus cargando solas el mismo archivo hubo choques y
+// cargas repetidas. Los archivos se cargan con el botón Actualizar, que prueba antes de publicar. Para volver a
+// prenderla: ACTUALIZACION_AUTOMATICA = true.
+const ACTUALIZACION_AUTOMATICA = false;
+if (ACTUALIZACION_AUTOMATICA) { setInterval(revisarAuto, 120e3); setTimeout(revisarAuto, 20e3); }
 
 // En una compu recién instalada todavía no está armada la página: se arma al arrancar (antes daba error 500)
 if (!fs.existsSync(ARCHIVO)) require('child_process').execFile(process.execPath, ['armar-tablero.js'], { cwd: __dirname, windowsHide: true }, err => err && anotar('armar la página al arrancar:', err));
@@ -107,13 +123,13 @@ async function atender(req, res) {
   }
   if (ruta === '/api/subir' && req.method === 'POST') {
     if (req.headers['x-tablero'] !== '1') return json(res, 403, { error: 'Pedido no permitido' });
-    if (trabajo && !trabajo.fin) return json(res, 409, { error: 'Hay una actualización en curso: ' + trabajo.archivo });
+    if (ocupado()) return json(res, 409, { error: (trabajo.esperando ? 'Hay una carga esperando que elijas publicar o descartar: ' : 'Hay una actualización en curso: ') + trabajo.archivo });
     const datos = await leerBinario(req, MAX_SUBIDA), dec = h => { try { return decodeURIComponent(req.headers[h] || ''); } catch (e) { return ''; } };
     const proyecto = dec('x-proyecto'), nombre = dec('x-nombre'), A = fresco('./actualizar.js');
     trabajo = { tipo: 'agregar', proyecto, indice: null, archivo: path.basename(nombre), pasos: [], inicio: Date.now(), fin: null };
     const t = trabajo;
     A.subir(proyecto, nombre, datos, dec('x-proceso'), dec('x-rol'), m => t.pasos.push(m))
-      .then(r => { t.ok = true; t.resultado = r; }, e => { t.ok = false; t.error = e.message; })
+      .then(terminado(t, A), e => { t.ok = false; t.error = e.message; })
       .finally(() => { t.fin = Date.now(); });
     return json(res, 202, { trabajo });
   }
@@ -141,13 +157,13 @@ async function atender(req, res) {
   }
   if (ruta === '/api/revincular' && req.method === 'POST') {
     if (req.headers['x-tablero'] !== '1') return json(res, 403, { error: 'Pedido no permitido' });
-    if (trabajo && !trabajo.fin) return json(res, 409, { error: 'Hay una actualización en curso: ' + trabajo.archivo });
+    if (ocupado()) return json(res, 409, { error: (trabajo.esperando ? 'Hay una carga esperando que elijas publicar o descartar: ' : 'Hay una actualización en curso: ') + trabajo.archivo });
     const c = await leerCuerpo(req);
     try { return json(res, 200, await fresco('./actualizar.js').revincular(c.proyecto, c.indice, c.ruta)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if ((ruta === '/api/quitar' || ruta === '/api/agregar') && req.method === 'POST') {
     if (req.headers['x-tablero'] !== '1') return json(res, 403, { error: 'Pedido no permitido' });
-    if (trabajo && !trabajo.fin) return json(res, 409, { error: 'Hay una actualización en curso: ' + trabajo.archivo });
+    if (ocupado()) return json(res, 409, { error: (trabajo.esperando ? 'Hay una carga esperando que elijas publicar o descartar: ' : 'Hay una actualización en curso: ') + trabajo.archivo });
     const c = await leerCuerpo(req), A = fresco('./actualizar.js');
     if (ruta === '/api/quitar') {
       try { return json(res, 200, await A.quitar(c.proyecto, c.indice)); } catch (e) { return json(res, 400, { error: e.message }); }
@@ -155,21 +171,38 @@ async function atender(req, res) {
     trabajo = { tipo: 'agregar', proyecto: c.proyecto, indice: null, archivo: path.basename(String(c.ruta || '')), pasos: [], inicio: Date.now(), fin: null };
     const t = trabajo;
     A.agregar(c.proyecto, String(c.ruta || ''), c.proceso, c.rol, m => t.pasos.push(m))
-      .then(r => { t.ok = true; t.resultado = r; }, e => { t.ok = false; t.error = e.message; })
+      .then(terminado(t, A), e => { t.ok = false; t.error = e.message; })
       .finally(() => { t.fin = Date.now(); });
     return json(res, 202, { trabajo });
   }
   if (ruta === '/api/estado' && req.method === 'GET') return json(res, 200, { trabajo });
+  if (ruta === '/api/confirmar' && req.method === 'POST') {
+    if (req.headers['x-tablero'] !== '1') return json(res, 403, { error: 'Pedido no permitido' });
+    if (!trabajo || !trabajo.esperando || !moduloEspera) return json(res, 400, { error: 'No hay ninguna carga esperando' });
+    const c = await leerCuerpo(req), A = moduloEspera, t = trabajo;
+    moduloEspera = null; t.esperando = false; t.fin = null; t.ok = undefined; t.confirmada = c.publicar ? 'publicar' : 'descartar';
+    A.confirmar(!!c.publicar, m => t.pasos.push(m))
+      .then(r => { t.ok = true; t.resultado = r; }, e => { t.ok = false; t.error = e.message; })
+      .finally(() => { t.fin = Date.now(); });
+    return json(res, 202, { trabajo });
+  }
+  if (ruta === '/api/avance' && req.method === 'GET') return json(res, 200, AV.estado());
+  if (ruta === '/api/avance' && req.method === 'POST') {
+    if (req.headers['x-tablero'] !== '1') return json(res, 403, { error: 'Pedido no permitido' });
+    const c = await leerCuerpo(req);
+    try { return json(res, 200, { ok: true, obra: AV.marcar(c.proyecto, c.ids, c.hecho), ...AV.estado(), avance: undefined }); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
   if (ruta === '/api/actualizar' && req.method === 'POST') {
     if (req.headers['x-tablero'] !== '1') return json(res, 403, { error: 'Pedido no permitido' });
-    if (trabajo && !trabajo.fin) return json(res, 409, { error: 'Ya hay una actualización en curso: ' + trabajo.archivo });
+    if (ocupado()) return json(res, 409, { error: (trabajo.esperando ? 'Hay una carga esperando que elijas publicar o descartar: ' : 'Ya hay una actualización en curso: ') + trabajo.archivo });
     const { proyecto, indice } = await leerCuerpo(req);
     const P = fresco('./obras.js').leerObras().find(p => p.id === proyecto);
     const a = P && P.archivos[indice]; if (!a) return json(res, 400, { error: 'No existe ese archivo' });
     trabajo = { proyecto, indice, archivo: path.basename(a.ruta), pasos: [], inicio: Date.now(), fin: null };
     const t = trabajo;
-    fresco('./actualizar.js').actualizar(proyecto, indice, m => t.pasos.push(m))
-      .then(r => { t.ok = true; t.resultado = r; }, e => { t.ok = false; t.error = e.message; })
+    const A = fresco('./actualizar.js');
+    A.actualizar(proyecto, indice, m => t.pasos.push(m))
+      .then(terminado(t, A), e => { t.ok = false; t.error = e.message; })
       .finally(() => { t.fin = Date.now(); });
     return json(res, 202, { trabajo });
   }

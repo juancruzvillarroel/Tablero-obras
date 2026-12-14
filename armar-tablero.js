@@ -34,7 +34,9 @@ const proyectos = (process.argv[3] ? leer(lista) : require('./obras.js').leerObr
 const B = String.fromCharCode(92), esc = s => s.split('</').join('<' + B + '/');
 const t = fs.readFileSync(path.join(raiz, 'skp/tablero.template.html'), 'utf8');
 const armado = new Date().toISOString();
-const pagina = t.replace('/*PROYECTOS*/[]', () => esc(JSON.stringify(proyectos))).replace('/*ARMADO*/null', () => JSON.stringify(armado));
+const pagina = t.replace('/*PROYECTOS*/[]', () => esc(JSON.stringify(proyectos))).replace('/*ARMADO*/null', () => JSON.stringify(armado))
+  // Avance de obra compartido (docs/avance.json y lo que falta publicar en esta compu): ver avance.js
+  .replace('/*AVANCE*/{}', () => esc(JSON.stringify(require('./avance.js').actual())));
 fs.writeFileSync(path.join(raiz, salida), pagina);
 // docs/index.html: la misma página como documento completo, para GitHub Pages (la publica tal cual, sin compilar)
 fs.mkdirSync(path.join(raiz, 'docs'), { recursive: true });
