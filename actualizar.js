@@ -283,7 +283,11 @@ async function cargarUnaVez(id, indice, avisar, op) {
   const guardados = [];
   for (const f of obra.salidas) { const src = path.join(RAIZ, f); if (fs.existsSync(src)) { const dst = path.join(resp, f); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(src, dst); guardados.push(f); } }
   fs.mkdirSync(resp, { recursive: true }); fs.copyFileSync(path.join(RAIZ, 'proyectos.json'), path.join(resp, 'proyectos.json'));
-  const volver = () => { for (const f of guardados) fs.copyFileSync(path.join(resp, f), path.join(RAIZ, f)); fs.copyFileSync(path.join(resp, 'proyectos.json'), path.join(RAIZ, 'proyectos.json')); };
+  // El registro de conversiones (convertidos.local.json) también vuelve atrás: si no, una carga fallida o descartada
+  // dejaba anotada como convertida una versión cuyos datos se acaban de restaurar, y la carga siguiente se salteaba la
+  // conversión y armaba con el modelo viejo (pasó con Habana el 14/12).
+  const convAntes = JSON.stringify(leerConv());
+  const volver = () => { for (const f of guardados) fs.copyFileSync(path.join(resp, f), path.join(RAIZ, f)); fs.copyFileSync(path.join(resp, 'proyectos.json'), path.join(RAIZ, 'proyectos.json')); try { fs.writeFileSync(CONV, JSON.stringify(JSON.parse(convAntes), null, 2) + '\n'); } catch (e) { /* se reconvierte la próxima */ } };
 
   try {
     const st = await convertir(P, a, proc, avisar);

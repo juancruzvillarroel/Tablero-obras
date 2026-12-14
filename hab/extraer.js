@@ -40,7 +40,7 @@ function parsear(hoja, tipo) {
 
 const elementos = {};
 const agregar = (clave, datos, tris) => { (elementos[clave] ||= { ...datos, tris: [] }).tris.push(...tris); };
-const avisos = [];
+const avisos = [], sueltas = [];
 for (const m of s.mallas) {
   if (!m.tris.length) continue;
   const r = m.ruta, b = caja(m.tris), zTop = b[2][1];
@@ -62,6 +62,13 @@ for (const m of s.mallas) {
   if (r[0] === '02_SOBRE PLANTA TIPO 1° a 4°') { prof = 2; nivel = r[1] === 'S1°' ? 's1' : null; }
   if (nivel === undefined) continue;                                      // referencias del CAD y piezas sueltas
   cat = r[prof]; hoja = r[prof + 1];
+  // Geometría suelta directo adentro de una categoría (sin pieza con nombre): en el modelo del 14/12 hay una cara
+  // sola de 1 cm dentro de VIGAS de PB. Si no llega a ser un sólido (menos de 12 triángulos: una cara o dos) es un
+  // resto del modelado y no se cuenta; si es un sólido, va como pieza "Sin nombre" para que se vea y se corrija.
+  if (CAT[cat] && !hoja) {
+    if (m.tris.length < 12) { sueltas.push(r.join(' > ') + ' (' + m.tris.length + ' triángulos)'); continue; }
+    hoja = 'Sin nombre';
+  }
   if (!CAT[cat]) {
     // Pieza suelta dentro del nivel (Componente#19 de la sala de máquinas): escalera si está inclinada.
     hoja = r[prof]; cat = 'SUELTO';
@@ -133,12 +140,13 @@ const els = lista.map(e => {
   };
 });
 const out = {
-  proyecto: { nombre: 'Habana 3329', fuente: 'HAB_MODELADO ESTRUCTURAL edificio.skp', plano: 'HAB_ES.dwg' },
+  proyecto: { nombre: 'Habana 3329', fuente: 'HAB_ES_MODELO 3D.skp', plano: 'HAB_ES.dwg' },
   niveles: NIVELES.map(n => ({ id: n.id, nombre: n.nombre, z: n.z, corto: n.id === 'base' ? 'Fundación' : n.id === 'sSM' ? 'Techo S.M.' : n.nombre.replace('Losa s/ ', 'S/ ').replace(' piso', ''), piso: n.piso })),
   notas: [],
   elementos: els,
 };
 fs.writeFileSync('tablero-datos.json', JSON.stringify(out));
+if (sueltas.length) console.log('caras sueltas que no se cuentan:', sueltas.join(' | '));
 const res = {}; els.forEach(e => { const k = e.l.padEnd(4) + ' ' + e.t; res[k] ||= [0, 0]; res[k][0]++; res[k][1] += e.vol; });
 Object.keys(res).sort((a, b) => ORDEN.indexOf(a.split(' ')[0]) - ORDEN.indexOf(b.split(' ')[0])).forEach(k => console.log(k.padEnd(22), String(res[k][0]).padStart(3), res[k][1].toFixed(2)));
 console.log(els.length, 'elementos', els.reduce((a, e) => a + e.vol, 0).toFixed(1), 'm³', (fs.statSync('tablero-datos.json').size / 1024).toFixed(0) + ' KB');
