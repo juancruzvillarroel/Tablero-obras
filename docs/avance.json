@@ -1,0 +1,649 @@
+{
+ "libertador": {
+  "base-B01": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B01 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B03": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B03 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B08": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B08 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B10": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B10 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B11": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B11 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B13": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B13 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B14": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B14 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B18": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B18 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B19/28": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B19/28 tronco-1": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B19/28 tronco-2": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B21": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B21 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B22": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B22 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B27": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B27 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B31": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B31 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B34": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B34 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B35": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B35 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B37": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B37 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B40": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B40 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B42": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B42 tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B42a": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-B42a tronco": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-T1-T3": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-Losa s/ terreno": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS01": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS02": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS03": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS04": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS05": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS06": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS07": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS08": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS09": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS10": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS11": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS12": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS13": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS14": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS15": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS16": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-TS17": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V114": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V115": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V118": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V119": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V126": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V127": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V128": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V130": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V131": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V132": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V138": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V139": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V149": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V150": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V151": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "base-V152": {
+   "h": true,
+   "f": "2026-12-14T12:35:41.663Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C001": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C003": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C008": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C010": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C011": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C013": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C014": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C018": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C019": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C021": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C022": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C027": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C028": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C031": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C034": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C035": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C037": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C040": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C042": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-C042a": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-Esc Planta baja tramo 1": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-Esc Planta baja tramo 2": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-L1": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-L2": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-L3": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-L4": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-T001": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-T002": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-T003": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V201": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V202": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V203": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V204": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V205": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V206": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V207": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V208": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V209": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V210": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V211": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V212": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V213": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V214": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V215": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V216": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V217": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V218": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V219": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V220": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V221": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V224": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V229": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V230": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V231": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  },
+  "sPB-V232": {
+   "h": true,
+   "f": "2026-12-14T12:35:42.752Z",
+   "por": "ASUS-Juan"
+  }
+ }
+}
