@@ -49,7 +49,7 @@ function parsear(hoja, tipo) {
   return { nombre, seccion, tipo };
 }
 const numComp = r => (r.match(/Componente#(\d+)/) || [])[1];
-const avisos = [];
+const avisos = [], sueltasTipo = new Set();
 
 // Caras internas: la base "Componente#15" tiene una cara horizontal suelta adentro (entre la zapata y el tronco) que
 // rompe el cálculo de volumen (daba casi cero en vez de 3,2 m³). Si una pieza da mucho menos volumen que su relleno
@@ -87,11 +87,17 @@ for (const m of sueltas) {
 
 const elementos = {};
 const agregar = (clave, datos, tris) => { (elementos[clave] ||= { ...datos, tris: [] }).tris.push(...tris); };
+// Planta del edificio: la de las fundaciones (grupo BASES) con 1,5 m de margen. En el modelo del 15/12 cada grupo de
+// piso tiene además una copia de sus piezas al costado del edificio, en el piso (x 47 a 68: para dibujar plantas
+// sueltas); se contaban como estructura de PB (+200 m³). Lo que cae fuera de la planta del edificio no se cuenta.
+const PLANTA = (() => { const b = [[1e9, -1e9], [1e9, -1e9]]; for (const m of s.mallas) if (m.ruta[0] === 'BASES' && m.tris.length) { const c = caja(m.tris); for (const k of [0, 1]) { b[k][0] = Math.min(b[k][0], c[k][0]); b[k][1] = Math.max(b[k][1], c[k][1]); } } return b[0][0] < 1e8 ? b.map(([a, z]) => [a - 1.5, z + 1.5]) : null; })();
+let fueraDelEdificio = 0;
 for (const m of s.mallas) {
   if (!m.tris.length) continue;
   const r = m.ruta, b = caja(m.tris), zTop = b[2][1], dx = b[0][1] - b[0][0], dy = b[1][1] - b[1][0], dz = b[2][1] - b[2][0];
   const largo = Math.max(dx, dy), ancho = Math.min(dx, dy);
   if (dz < 0.005) continue;                                               // planos sueltos (la referencia del CAD)
+  if (PLANTA && r[0] !== 'BASES') { const cx = (b[0][0] + b[0][1]) / 2, cy = (b[1][0] + b[1][1]) / 2; if (cx < PLANTA[0][0] || cx > PLANTA[0][1] || cy < PLANTA[1][0] || cy > PLANTA[1][1]) { fueraDelEdificio++; continue; } }
   if (r[0] === 'BASES') {
     // Con nombre (B06): zapata y tronco juntos. Sin nombre: alargada y baja es viga de fundación (las de abajo,
     // zapatas corridas; las de -0,35, encadenados); el resto, base con su tronco.
@@ -112,6 +118,10 @@ for (const m of s.mallas) {
     continue;
   }
   if (r[0] !== 'CDC_ES') { avisos.push('Fuera de los grupos conocidos: ' + r.join(' > ')); continue; }
+  // Pisos 1° a 6°: cuentan solo las seis copias del componente "PLANTA TIPO 1°-6°". En el modelo del 15/12 hay además un
+  // juego suelto de columnas, losas y vigas al costado del edificio (x 47 a 68, en el piso): una copia de trabajo que se
+  // contaba como estructura de PB (+242 m³). Lo que está suelto en ese grupo no se cuenta.
+  if (r[1] === '02_SOBRE PLANTA TIPO 1°-6°' && r[2] !== 'PLANTA TIPO 1°-6°') { sueltasTipo.add(r.slice(2, 4).join(' > ')); continue; }
   const k = r.findIndex(x => CAT[x]);
   if (k < 0 || !r[k + 1]) { avisos.push('Sin categoría: ' + r.join(' > ')); continue; }
   const nivel = nivelPorZ(zTop), p = parsear(r[k + 1], CAT[r[k]]);
@@ -181,6 +191,8 @@ const out = {
   elementos: els,
 };
 fs.writeFileSync('tablero-datos.json', JSON.stringify(out));
+if (fueraDelEdificio) console.log('piezas fuera de la planta del edificio (copias al costado, no se cuentan):', fueraDelEdificio);
+if (sueltasTipo.size) console.log('suelto en 02_SOBRE PLANTA TIPO 1°-6° (fuera del componente, no se cuenta):', sueltasTipo.size, 'piezas');
 if (avisos.length) console.log(avisos.join('\n'));
 const res = {}; els.forEach(e => { const k = e.l.padEnd(4) + ' ' + e.t; res[k] ||= [0, 0]; res[k][0]++; res[k][1] += e.vol; });
 Object.keys(res).sort((a, b) => ORDEN.indexOf(a.split(' ')[0]) - ORDEN.indexOf(b.split(' ')[0])).forEach(k => console.log(k.padEnd(22), String(res[k][0]).padStart(3), res[k][1].toFixed(2)));
