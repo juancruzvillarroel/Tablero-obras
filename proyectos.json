@@ -122,9 +122,10 @@
       {
         "rol": "Modelo de estructura",
         "ruta": "03_ANTEPROYECTO/03_MODELOS 3D BORRADOR/MODELADO ESTRUCTURAL/CDC_MODELADO ESTRUCTURAL.skp",
-        "cargado": "2026-11-20T16:03:48.217Z",
-        "tam": 1267608,
-        "proceso": "skp"
+        "cargado": "2026-12-15T11:16:35.391Z",
+        "tam": 1298370,
+        "proceso": "skp",
+        "mtime": "2026-11-20T17:22:24.463Z"
       },
       {
         "rol": "Instalación sanitaria",
@@ -138,9 +139,9 @@
         "rol": "Plano de estructura y pases en losa",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/02_ESTRUCTURA/01_ESTRUCTURA/DWG/CDC 3187_ES.dwg",
         "proceso": "es",
-        "cargado": "2026-12-14T14:14:02.594Z",
-        "tam": 2112667,
-        "mtime": "2026-12-14T14:11:04.000Z"
+        "cargado": "2026-12-15T11:15:44.347Z",
+        "tam": 1879081,
+        "mtime": "2026-12-14T18:43:23.000Z"
       }
     ]
   }
