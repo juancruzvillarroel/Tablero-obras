@@ -117,6 +117,9 @@ for (const m of s.mallas) {
     agregar(`sSS|viga|${p.nombre}`, { nivel: 'sSS', ...p, tipo: 'viga' }, m.tris);
     continue;
   }
+  // Escaleras: grupos sueltos de primer nivel ("escalera subsuelo", "escalera pb", "escalera 1° piso", esta copiada
+  // hasta el 9°), con dos tramos cada uno. Cada tramo va en el nivel de la losa a la que llega.
+  if (/^escalera/i.test(r[0])) { const nivel = nivelPorZ(zTop); agregar(`${nivel}|escalera|${r[1] || r[0]}`, { nivel, nombre: 'Escalera', seccion: '', tipo: 'escalera', zEsc: zTop }, m.tris); continue; }
   if (r[0] !== 'CDC_ES') { avisos.push('Fuera de los grupos conocidos: ' + r.join(' > ')); continue; }
   // Pisos 1° a 6°: cuentan solo las seis copias del componente "PLANTA TIPO 1°-6°". En el modelo del 15/12 hay además un
   // juego suelto de columnas, losas y vigas al costado del edificio (x 47 a 68, en el piso): una copia de trabajo que se
@@ -129,6 +132,9 @@ for (const m of s.mallas) {
   agregar(`${nivel}|${r[k]}|${r[k + 1]}`, { nivel, ...p }, m.tris);
 }
 
+// Tramos de escalera de cada nivel, de abajo hacia arriba: Esc tramo 1, Esc tramo 2
+{ const porNivel = {}; for (const e of Object.values(elementos)) if (e.tipo === 'escalera' && e.zEsc != null) (porNivel[e.nivel] ||= []).push(e);
+  for (const L of Object.values(porNivel)) L.sort((a, b) => a.zEsc - b.zEsc).forEach((e, i) => { e.nombre = 'Esc tramo ' + (i + 1); }); }
 // Piezas con el mismo nombre en el mismo nivel pero separadas: cada una aparte (salvo zapata + tronco de una base).
 const lista = [];
 for (const e of Object.values(elementos)) {
