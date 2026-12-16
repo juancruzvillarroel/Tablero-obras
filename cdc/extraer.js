@@ -121,7 +121,8 @@ for (const m of s.mallas) {
   // Pisos 1° a 6°: cuentan solo las seis copias del componente "PLANTA TIPO 1°-6°". En el modelo del 15/12 hay además un
   // juego suelto de columnas, losas y vigas al costado del edificio (x 47 a 68, en el piso): una copia de trabajo que se
   // contaba como estructura de PB (+242 m³). Lo que está suelto en ese grupo no se cuenta.
-  if (r[1] === '02_SOBRE PLANTA TIPO 1°-6°' && r[2] !== 'PLANTA TIPO 1°-6°') { sueltasTipo.add(r.slice(2, 4).join(' > ')); continue; }
+  // (una copia que se hizo única se llama "PLANTA TIPO 1°-6°#1": el 16/12 el 1° piso quedó así y se perdía entero)
+  if (r[1] === '02_SOBRE PLANTA TIPO 1°-6°' && !/^PLANTA TIPO 1°-6°(#\d+)?$/.test(r[2])) { sueltasTipo.add(r.slice(2, 4).join(' > ')); continue; }
   const k = r.findIndex(x => CAT[x]);
   if (k < 0 || !r[k + 1]) { avisos.push('Sin categoría: ' + r.join(' > ')); continue; }
   const nivel = nivelPorZ(zTop), p = parsear(r[k + 1], CAT[r[k]]);

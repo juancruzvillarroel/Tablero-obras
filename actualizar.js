@@ -176,6 +176,9 @@ function resumen(id) {
     // lo que el lector del modelo no pudo usar (grupos que no conoce): se muestra en el resultado
     avisos: (D && D.avisos) || [],
     sinM3: D ? D.elementos.filter(e => !(e.vol > 0.0005)).length : 0,
+    // piezas por nivel: para ver si un piso entero desaparece aunque el total cambie poco
+    porNivel: D ? D.elementos.reduce((o, e) => (o[e.l] = (o[e.l] || 0) + 1, o), {}) : {},
+    nombresNivel: D && D.niveles ? Object.fromEntries(D.niveles.map(n => [n.id, n.nombre || n.id])) : {},
   };
 }
 // ---------- Prueba antes de publicar ----------
@@ -189,6 +192,9 @@ function rarezas(a, d) {
   if (a.tramos >= 20 && d.tramos < a.tramos * 0.7) R.push(`La instalación sanitaria tiene muchos menos caños (${f(a.tramos)} → ${f(d.tramos)}): ¿el plano cambió de organización?`);
   if (a.muros >= 10 && d.muros < a.muros * 0.9) R.push(`La albañilería tiene ${f(a.muros - d.muros)} muros menos (${f(a.muros)} → ${f(d.muros)}).`);
   if (a.superficie >= 50 && pct(a.superficie, d.superficie) > 15) R.push(`La superficie de muros cambia ${f(pct(a.superficie, d.superficie))}% (${f(a.superficie)} → ${f(d.superficie)} m²).`);
+  // Un nivel que pierde más de la mitad de sus piezas (el 16/12 el 1° piso de Condarco quedó vacío y el total solo
+  // bajaba 7 %: no saltaba)
+  for (const [niv, n] of Object.entries(a.porNivel || {})) { const m = (d.porNivel || {})[niv] || 0; if (n >= 5 && m < n / 2) R.push(`${(d.nombresNivel || a.nombresNivel || {})[niv] || niv} queda con ${f(m)} piezas (antes ${f(n)}).`); }
   if ((d.sinM3 || 0) > (a.sinM3 || 0)) R.push(`Aparecen ${f(d.sinM3 - (a.sinM3 || 0))} pieza${d.sinM3 - (a.sinM3 || 0) === 1 ? '' : 's'} que no suman m³.`);
   for (const x of d.avisos || []) if (!(a.avisos || []).includes(x) && !/dibujo importado|.dwg/i.test(x)) R.push('El lector avisa: ' + x);
   return R;
