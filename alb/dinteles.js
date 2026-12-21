@@ -9,7 +9,7 @@ const fs = require('fs');
 const d = require('./muros.json');
 const tab = JSON.parse(fs.readFileSync('../skp/tablero-datos.json'));
 const A = JSON.parse(fs.readFileSync('albanileria.json'));
-const muros = A.muros.filter(m => !m.dintel && !m.sobreViga);
+const muros = A.muros.filter(m => !m.dintel && !m.sobreViga && !m.completa);
 const PASO_LIBRE = 2.05, ANCHO = [0.5, 1.6];
 const Z = Object.fromEntries(tab.niveles.map(n => [n.id, n.z]));
 // Plantas del CAD (franjas de 15 m) y origen del modelo: los mismos que armar-muros2.js
@@ -133,9 +133,34 @@ for (const m of muros) {
   const top = +Object.entries(tops).sort((a, b) => b[1] - a[1])[0][0] / 100, z0 = +V.z[1].toFixed(3), alto = +(top - z0).toFixed(3);
   sobreVigas.push({ ...m, id: m.id + 's', nombre: m.nombre + 's', z0, z1: top, alto, sup: +(m.largo * alto).toFixed(2), vol: +(m.planta * alto).toFixed(3), sobreViga: V.e.n });
 }
-A.muros = [...muros, ...sobreVigas, ...dinteles];
+
+// --- Sala de máquinas: ladrillo hasta la estructura en todo el perímetro ---
+// armar-muros2.js le da a cada muro una sola altura, la de las vigas bajas, pero una parte del techo está más arriba
+// (losa L3). En cada tramo donde arriba del muro queda un vano se suma un muro aparte (M-SM-…s) hasta la losa o viga
+// que tiene encima. Donde hay columna, tabique o viga no queda vano.
+const completan = [];
+const ESTR = tab.elementos.filter(e => ['s5', 'sSM'].includes(e.l) && ['losa', 'viga', 'columna', 'tabique', 'escalera'].includes(e.t)).map(triangulos);
+// de dónde a dónde ocupa cada pieza de estructura la vertical de un punto
+const ocupa = (x, y) => ESTR.map(T => [fondoTri(T, x, y), -fondoTri(T.map(t => t.map(p => [p[0], p[1], -p[2]])), x, y)]).filter(q => isFinite(q[0]));
+for (const m of muros.filter(m => m.piso === 'SM' && m.cajas.length === 1)) {
+  const q = m.cajas[0], ax = q[2] - q[0] >= q[3] - q[1] ? 0 : 1, med = (q[1 - ax] + q[3 - ax]) / 2, tramos = [];
+  for (let i = 0, n = Math.round((q[ax + 2] - q[ax]) / 0.01); i < n; i++) {
+    const s = q[ax] + (i + 0.5) * 0.01, V = ocupa(...(ax ? [med, s] : [s, med]));
+    const arriba = V.map(v => v[0]).filter(z => z > m.z1 + 0.05), libre = arriba.length && !V.some(v => v[0] <= m.z1 + 0.05 && v[1] > m.z1 + 0.05);
+    const top = libre ? +Math.min(...arriba).toFixed(2) : null, u = tramos.at(-1);
+    if (u && u.top === top) u.b = i + 1; else tramos.push({ a: i, b: i + 1, top });
+  }
+  const L = tramos.filter(t => t.top != null && t.b - t.a >= 10);
+  L.forEach((t, k) => {
+    const c = [...q]; c[ax] = +(q[ax] + t.a * 0.01).toFixed(3); c[ax + 2] = +(q[ax] + t.b * 0.01).toFixed(3);
+    const largo = c[ax + 2] - c[ax], planta = (c[2] - c[0]) * (c[3] - c[1]), alto = +(t.top - m.z1).toFixed(3), sufijo = 's' + (L.length > 1 ? k + 1 : '');
+    completan.push({ ...m, id: m.id + sufijo, nombre: m.nombre + sufijo, cajas: [c], z0: m.z1, z1: t.top, alto, planta: +planta.toFixed(4), largo: +largo.toFixed(2), sup: +(largo * alto).toFixed(2), vol: +(planta * alto).toFixed(3), sinLosa: false, completa: true });
+  });
+}
+A.muros = [...muros, ...sobreVigas, ...completan, ...dinteles];
 fs.writeFileSync('albanileria.json', JSON.stringify(A));
 for (const m of dinteles) console.log(m.nombre, m.tipo, 'vano', m.vano, 'alto', m.alto, 'z1', m.z1, 'm²', m.sup, m.cajas[0].join(' '), m.sobre.join(','));
 console.log('dinteles:', dinteles.length, JSON.stringify(cuenta), dinteles.reduce((a, m) => a + m.sup, 0).toFixed(1), 'm²', sinTecho.length ? '| puertas sin losa ni viga encima (sin dintel): ' + sinTecho.join(' · ') : '');
 for (const m of sobreVigas) console.log(m.nombre, 'sobre', m.sobreViga, 'de', m.z0, 'a', m.z1, 'alto', m.alto, 'm²', m.sup);
 console.log('sobre vigas de escalera:', sobreVigas.length, '·', sobreVigas.reduce((a, m) => a + m.sup, 0).toFixed(2), 'm²');
+for (const m of completan) console.log(m.nombre, 'de', m.z0, 'a', m.z1, 'largo', m.largo, 'm²', m.sup, m.cajas[0].join(' '));
