@@ -3389,12 +3389,8 @@ function rangoTramo(t, eje) {
   if (!t._r[eje]) { let a = 1e9, b = -1e9; for (let i = 0; i < t.p.length; i += 3) { const s = eje === 'x' ? t.p[i] / 100 - OX : eje === 'y' ? t.p[i + 2] / 100 : -(t.p[i + 1] / 100 - OY); a = Math.min(a, s); b = Math.max(b, s); } t._r[eje] = [a, b]; }
   return t._r[eje];
 }
-<<<<<<< Updated upstream
 function rangoCtp(s, eje) { const b = s._b ||= new THREE.Box3().setFromObject(s.m); return [b.min[eje], b.max[eje]]; }
-const fSan = s => !corte ? 1 : s.k === 'ctp' ? fracRango(...rangoCtp(s, corte.eje)) : s.k === 'tramo' ? fracRango(...rangoTramo(s.o, corte.eje)) : s.centro ? (delLado(s.centro) ? 1 : 0) : 1;
-=======
-const fSan = s => !cortes.length ? 1 : s.k === 'tramo' ? ejesCorte().reduce((f, eje) => f * fracEje(eje, ...rangoTramo(s.o, eje)), 1) : s.centro ? (delLado(s.centro) ? 1 : 0) : 1;
->>>>>>> Stashed changes
+const fSan = s => !cortes.length ? 1 : s.k === 'ctp' ? ejesCorte().reduce((f, eje) => f * fracEje(eje, ...rangoCtp(s, eje)), 1) : s.k === 'tramo' ? ejesCorte().reduce((f, eje) => f * fracEje(eje, ...rangoTramo(s.o, eje)), 1) : s.centro ? (delLado(s.centro) ? 1 : 0) : 1;
 // Volumen real del lado visible: se recorta la malla contra el plano y se integra (w - h)·nw sobre lo que queda del
 // lado de abajo del eje (teorema de la divergencia con el campo (0, 0, w - h): la tapa del corte no suma). Así una
 // base con la zapata abajo y el fuste angosto arriba cuenta lo que de verdad queda, no una proporción de su altura.
