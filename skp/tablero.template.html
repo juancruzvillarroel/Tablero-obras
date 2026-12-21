@@ -193,6 +193,17 @@ header.obra .solo-visible, .kpi-filtro { color: #f5c04a; }
 .capa { display: flex; align-items: center; gap: 6px; padding: 2px 0 2px 20px; }
 .capa span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .capa .muestra { width: 26px; height: 16px; border-radius: 4px; border: 1px solid var(--line); cursor: pointer; flex: none; padding: 0; }
+.capa-sub { padding: 4px 0 1px 20px; font-size: 12px; color: var(--fg2); font-weight: 600; }
+.capa-sub label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.capa-sub ~ .capa { padding-left: 32px; }
+.capa-sub ~ .capa span { white-space: normal; line-height: 1.25; }
+#albCuerpo { display: flex; flex-direction: column; gap: 22px; }
+.capa-sub ~ .capa-editor { padding-left: 56px; }
+.subrubros { display: flex; gap: 6px; flex-wrap: wrap; }
+.subrubros button { flex: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border: 1px solid var(--line); background: var(--raised); border-radius: 10px; padding: 9px 12px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--fg); }
+.subrubros button span { font: 500 12px var(--f-mono); opacity: .75; }
+.subrubros button:hover { background: var(--hover); }
+.subrubros button[aria-pressed="true"] { background: var(--ink); color: var(--ink-fg); border-color: var(--ink); }
 .capa-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0 6px 40px; font-size: 12px; color: var(--fg2); }
 .capa-editor[hidden] { display: none; }
 .capa-editor label { display: flex; align-items: center; gap: 4px; }
@@ -322,6 +333,9 @@ tr.grupo td { background: var(--surface); font: 600 10.5px var(--f-body); text-t
 .barra-lapiz span { color: var(--fg2); }
 /* Elementos por rubro y nivel */
 details.rubro { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--raised); }
+details.rubro details.rubro { border: 0; border-top: 1px solid var(--line2); border-radius: 0; }
+details.rubro details.rubro > summary { padding-left: 26px; }
+details.rubro details.rubro > summary b { font-size: 13px; }
 details.rubro > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; list-style: none; font-size: 13.5px; }
 details.rubro > summary::-webkit-details-marker { display: none; }
 details.rubro > summary::before { content: '▸'; color: var(--muted); margin-right: 6px; }
@@ -813,10 +827,13 @@ function uvMundo(geo) {
 // ---------- Capas: grupo > elemento, con encendido, color y textura (se guardan en este navegador) ----------
 const CAPAS_DEF = [
   { id: 'estructura', nombre: 'Estructura', capas: [['columna', 'Columnas', 'hormigon', '#ffffff'], ['viga', 'Vigas', 'hormigon', '#f2f2f2'], ['losa', 'Losas', 'hormigon', '#fbfbfb'], ['escalera', 'Escaleras', 'hormigon', '#ffffff'], ['tabique', 'Tabiques H°A', 'hormigon', '#ededed'], ['base', 'Bases', 'hormigon', '#e4e4e4'], ['viga_fundacion', 'Vigas de fundación', 'hormigon', '#e4e4e4']] },
-  { id: 'albanileria', nombre: 'Albañilería', capas: [['portante12', 'Ladrillo portante 12', 'ladrillo', '#ffffff'], ['hueco12', 'Ladrillo hueco 12', 'ladrillo', '#ffdcc6'], ['hueco8', 'Ladrillo hueco 8', 'ladrillo', '#ffeedd'], ['hueco18', 'Ladrillo hueco 18', 'ladrillo', '#e4f0dc']].filter(c => c[0] !== 'hueco18' || ALB.muros.some(m => m.tipo === 'hueco18')) },
-  ...(CTP.panos.length ? [{ id: 'contrapisos', nombre: 'Contrapisos', capas: TIPOS_CTP.map(([id, nombre, color]) => [id, nombre, 'liso', color]) }] : []),
+  { id: 'albanileria', nombre: 'Albañilería', capas: [['portante12', 'Ladrillo portante 12', 'ladrillo', '#ffffff'], ['hueco12', 'Ladrillo hueco 12', 'ladrillo', '#ffdcc6'], ['hueco8', 'Ladrillo hueco 8', 'ladrillo', '#ffeedd'], ['hueco18', 'Ladrillo hueco 18', 'ladrillo', '#e4f0dc']].filter(c => c[0] !== 'hueco18' || ALB.muros.some(m => m.tipo === 'hueco18'))
+    .concat(CTP.panos.length ? TIPOS_CTP.map(([id, nombre, color]) => [id, nombre, 'liso', color]) : []) },
   { id: 'sanitaria', nombre: 'Instalación sanitaria', capas: [['primaria', 'Cloacal primaria', 'liso', null], ['secundaria', 'Cloacal secundaria', 'liso', null], ['pluvial', 'Pluvial', 'liso', null], ['ventilacion', 'Ventilación y extractores', 'liso', null], ['aire', 'Desagüe aire acond.', 'liso', null], ...(MOSTRAR_ARTEFACTOS ? [['artefactos', 'Artefactos', 'liso', '#f3f4f6']] : []), ['numeros', 'N° de bajada'], ['pases', 'Faltan pases'], ['cruces', 'Cruces con vigas']] },
 ];
+// Subrubros de Albañilería: cada uno con sus capas, su lista en Elementos, su avance y su cómputo
+const SUBRUBROS = [['mamposteria', 'Mampostería'], ['contrapisos', 'Contrapisos']];
+const capasDeSub = sub => CAPAS_DEF.find(g => g.id === 'albanileria').capas.map(c => c[0]).filter(id => !!NOM_CTP[id] === (sub === 'contrapisos'));
 const CAPA_GRUPO = {}; const CAPA_DEF = {};
 for (const g of CAPAS_DEF) for (const [id, nombre, tex, color] of g.capas) { CAPA_GRUPO[id] = g.id; CAPA_DEF[id] = { id, nombre, tex: tex || null, color: color || (tex ? css('--i-' + id) || '#888888' : null) }; }
 const capaEstado = {};
@@ -1169,7 +1186,7 @@ function refrescarKpis() {
   $('#kpis').innerHTML = [
     ['Hormigón', fmt(s.vol, 1), 'm³'], ['Acero estimado', fmt(s.acero / 1000, 1), 't'], ['Losas', fmt(s.losa, 0), 'm²'],
   ].map(([k, v, u]) => `<div class="kpi"><span>${k}</span><b>${v}<small>${u}</small></b></div>`).join('') +
-    `<div class="kpi"><span>Albañilería</span><b>${fmt(ALB.muros.filter(cuentaMuro).map(enCorteMuro).reduce((a, m) => a + m.sup, 0), 0)}<small>m²</small></b></div>` +
+    `<div class="kpi"><span>Mampostería</span><b>${fmt(ALB.muros.filter(cuentaMuro).map(enCorteMuro).reduce((a, m) => a + m.sup, 0), 0)}<small>m²</small></b></div>` +
     `<div class="kpi"><span>Hormigonado</span><b>${fmt(a.pct, 0)}<small>%</small></b><div class="barrita"><i style="width:${a.pct}%"></i></div></div>`;
   if (hayOculto()) $('#kpis').insertAdjacentHTML('beforeend', '<span class="kpi-filtro">Solo lo visible</span>');
   $('#kpis').title = hayOculto() ? 'Los totales suman solo lo que está a la vista en el modelo' : '';
@@ -1579,7 +1596,7 @@ function pintarContrapisos() {
     mesh.children[0].visible = !inst;
   }
 }
-// Sección de contrapisos de la pestaña Albañilería: m² por piso y tipo, y la lista de paños
+// Subrubro Contrapisos de la pestaña Albañilería: m² por piso y tipo, y la lista de paños
 function htmlContrapisos() {
   if (!CTP.panos.length) return '';
   const L = CTP.panos.filter(cuentaCtp).map(c => ({ ...c, sup: c.sup * fSan(SANP['ctp:' + c.id]) })), sw = t => `<span class="sw" style="display:inline-block;vertical-align:-1px;margin-right:6px;background:${colorCtp(t)}" title="${NOM_CTP[t]}"></span>`;
@@ -1605,13 +1622,30 @@ function pintarMuros() {
   }
 }
 // Pestaña Albañilería
+let subAlb = leer('subAlb', 'mamposteria'), selAlb = null;
 function refrescarAlbanileria() {
-  if (!ALB.muros.length && !CTP.panos.length) { $('#p-albanileria').innerHTML = '<section><h2>Albañilería</h2><p class="nota">Este proyecto todavía no tiene muros cargados. Se pueden dibujar con el lápiz (abajo del modelo) o cargarlos desde el CAD de muros.</p></section>'; return; }
+  // al elegir una pieza se muestra su subrubro
+  const k = seleccion && SANP[seleccion]?.k; if (seleccion !== selAlb) { selAlb = seleccion; if (k === 'muro') subAlb = 'mamposteria'; else if (k === 'ctp') subAlb = 'contrapisos'; }
+  const tot = { mamposteria: ALB.muros.filter(cuentaMuro).map(enCorteMuro).reduce((a, m) => a + m.sup, 0), contrapisos: CTP.panos.filter(cuentaCtp).reduce((a, c) => a + c.sup * fSan(SANP['ctp:' + c.id]), 0) };
+  const p = $('#p-albanileria');
+  p.innerHTML = `<div class="subrubros" role="group" aria-label="Subrubros de Albañilería">${SUBRUBROS.map(([id, n]) => `<button type="button" data-subalb="${id}" aria-pressed="${id === subAlb}">${n}<span>${fmt(tot[id], 0)} m²</span></button>`).join('')}</div><div id="albCuerpo"></div>`;
+  p.querySelectorAll('[data-subalb]').forEach(b => b.onclick = () => { subAlb = b.dataset.subalb; guardar('subAlb', subAlb); refrescarAlbanileria(); });
+  if (subAlb === 'contrapisos') refrescarContrapisos(); else refrescarMamposteria();
+}
+function refrescarContrapisos() {
+  const p = $('#albCuerpo');
+  p.innerHTML = (k => k === 'ctp' ? '<section><h2>Elemento</h2>' + fichaSan(seleccion).replace('id="cerrarFicha"', 'data-cerrar') + '</section>' : '')(seleccion && SANP[seleccion]?.k) + (htmlContrapisos() || '<section><h2>Contrapisos</h2><p class="nota">Este proyecto todavía no tiene contrapisos cargados.</p></section>');
+  p.querySelector('[data-cerrar]')?.addEventListener('click', () => elegir(null));
+  p.querySelectorAll('tr[data-ctp]').forEach(tr => tr.onclick = () => elegir('ctp:' + tr.dataset.ctp, true));
+  p.querySelectorAll('tr[data-nivm]').forEach(tr => tr.onclick = () => elegirNivel(tr.dataset.nivm));
+}
+function refrescarMamposteria() {
+  if (!ALB.muros.length) { $('#albCuerpo').innerHTML = '<section><h2>Mampostería</h2><p class="nota">Este proyecto todavía no tiene muros cargados. Se pueden dibujar con el lápiz (abajo del modelo) o cargarlos desde el CAD de muros.</p></section>'; return; }
   const M = ALB.muros.filter(cuentaMuro).map(enCorteMuro);
   const tot = M.reduce((a, m) => (a.sup += m.sup, a.vol += m.vol, a.lad += ladrillosDe(m), a.largo += m.largo, a), { sup: 0, vol: 0, lad: 0, largo: 0 });
   let h = '';
-  if (seleccion && ['muro', 'ctp'].includes(SANP[seleccion]?.k)) h += '<section><h2>Elemento</h2>' + fichaSan(seleccion).replace('id="cerrarFicha"', 'data-cerrar') + '</section>';
-  h += `<section><h2>Albañilería <small>${nivelSel ? (hastaAca ? 'hasta ' : '') + NIV[nivIdx[nivelSel]].corto : 'toda la obra'} · ${esc(ALB.fuente || archivoDe('alb') || 'CAD de albañilería')}${marcaVisible()}</small></h2>
+  if (seleccion && SANP[seleccion]?.k === 'muro') h += '<section><h2>Elemento</h2>' + fichaSan(seleccion).replace('id="cerrarFicha"', 'data-cerrar') + '</section>';
+  h += `<section><h2>Mampostería <small>${nivelSel ? (hastaAca ? 'hasta ' : '') + NIV[nivIdx[nivelSel]].corto : 'toda la obra'} · ${esc(ALB.fuente || archivoDe('alb') || 'CAD de albañilería')}${marcaVisible()}</small></h2>
     <div class="medidas" style="grid-template-columns:repeat(4,minmax(0,1fr))">
       <div><span>Muros</span><b>${M.length}</b></div><div><span>Superficie</span><b>${fmt(tot.sup, 0)} m²</b></div>
       <div><span>Largo</span><b>${fmt(tot.largo, 0)} m</b></div><div><span>Ladrillos</span><b>${fmt(tot.lad, 0)}</b></div></div>
@@ -1629,15 +1663,13 @@ function refrescarAlbanileria() {
     `</tbody><tfoot><tr><td>Total <span style="color:var(--muted);font-weight:400">sin desperdicio</span></td><td class="r num">${fmt(tot.sup, 1)}</td><td class="r num">${fmt(tot.vol, 2)}</td><td></td><td class="r num">${fmt(tot.lad, 0)}</td></tr>
       <tr><td>A pedir <span style="color:var(--muted);font-weight:400">(+${fmt(despAlb, 0)}%)</span></td><td class="r num">${fmt(tot.sup * (1 + despAlb / 100), 1)}</td><td></td><td></td><td class="r num">${fmt(tot.lad * (1 + despAlb / 100), 0)}</td></tr></tfoot></table></div>
     <div class="fila-ctl" style="margin-top:10px"><label>Desperdicio ladrillos <input id="despAlb" class="inline-num" type="number" min="0" max="30" step="1" value="${despAlb}"> %</label></div><p class="nota">Ladrillos por m² editables (rendimiento de referencia: 15 u/m² para ladrillos de 33 cm de largo). No descuenta vanos de puertas y ventanas: el dibujo ya corta los muros en los vanos, pero no tiene dinteles.</p></section>`;
-  h += htmlContrapisos();
   h += `<section><h2>Muros <small>${M.length}</small></h2><div class="tabla-wrap" style="max-height:340px"><table><thead><tr><th>Muro</th><th>Tipo</th><th class="r">Largo</th><th class="r">Alto</th><th class="r">m²</th></tr></thead><tbody>` +
     M.map(m => `<tr class="clic${'muro:' + m.id === seleccion ? ' sel' : ''}" data-muro="${m.id}"><td><span class="sw" style="display:inline-block;vertical-align:-1px;margin-right:6px;background:var(--a-${m.tipo})"></span>${m.nombre}${editado(m) ? ' <span title="Modificado" style="color:var(--accent)">✎</span>' : ''}</td><td>${TIPO_MURO[m.tipo].replace('Ladrillo ', '')}</td><td class="r num">${fmt(m.largo, 2)}</td><td class="r num">${fmt(m.alto, 2)}</td><td class="r num">${fmt(m.sup, 2)}</td></tr>`).join('') + `</tbody></table></div></section>`;
-  const p = $('#p-albanileria'); p.innerHTML = h;
+  const p = $('#albCuerpo'); p.innerHTML = h;
   p.querySelector('[data-cerrar]')?.addEventListener('click', () => elegir(null));
   p.querySelector('#despAlb').onchange = ev => { despAlb = Math.max(0, +ev.target.value || 0); guardar('despAlb', despAlb); refrescarAlbanileria(); };
   p.querySelectorAll('[data-lad]').forEach(i => i.onchange = () => { ladrillos[i.dataset.lad] = Math.max(0, +i.value || 0); guardar('ladrillos', ladrillos); refrescarAlbanileria(); });
   p.querySelectorAll('tr[data-muro]').forEach(tr => tr.onclick = () => elegir('muro:' + tr.dataset.muro, true));
-  p.querySelectorAll('tr[data-ctp]').forEach(tr => tr.onclick = () => elegir('ctp:' + tr.dataset.ctp, true));
   p.querySelectorAll('tr[data-nivm]').forEach(tr => tr.onclick = () => elegirNivel(tr.dataset.nivm));
 }
 { // chip
@@ -3121,7 +3153,9 @@ function armarCapas() {
     h += `<div class="capa-grupo"><div class="capa-gcab"><button type="button" class="pliegue" data-pl="${g.id}" aria-expanded="true" aria-label="Plegar ${g.nombre}">▾</button>
       <label><input type="checkbox" data-grupo="${g.id}"> ${g.nombre}</label></div><div class="capa-lista" id="cl-${g.id}">`;
     for (const [id] of g.capas) {
-      const c = capaEstado[id], conTex = g.id !== 'sanitaria' || id === 'artefactos';
+      const sub = g.id === 'albanileria' && SUBRUBROS.find(([k]) => capasDeSub(k)[0] === id);
+      if (sub) h += `${sub[0] !== SUBRUBROS[0][0] ? '</div>' : ''}<div><div class="capa-sub"><label><input type="checkbox" data-sub="${sub[0]}"> ${sub[1]}</label></div>`;
+      const c = capaEstado[id], conTex = (g.id !== 'sanitaria' || id === 'artefactos') && !NOM_CTP[id];
       h += `<div class="capa"><label><input type="checkbox" data-capa="${id}"${c.on ? ' checked' : ''}> <span>${CAPA_DEF[id].nombre}</span></label>` +
         (c.color ? `<button type="button" class="muestra" data-ed="${id}" style="${muestraCSS(id)}" aria-label="Cambiar color o textura de ${CAPA_DEF[id].nombre}" aria-expanded="false"></button>` : '') + `</div>`;
       if (c.color) h += `<div class="capa-editor" id="ed-${id}" hidden>
@@ -3129,18 +3163,19 @@ function armarCapas() {
         ${conTex ? `<label>Textura <select data-tex="${id}">${['hormigon', 'ladrillo', 'liso'].map(t => `<option value="${t}"${(c.tex || 'liso') === t ? ' selected' : ''}>${NOM_TEX[t]}</option>`).join('')}</select></label>` : ''}
         <button type="button" class="btn" data-reset="${id}">Restablecer</button></div>`;
     }
-    h += `</div></div>`;
+    h += (g.id === 'albanileria' ? '</div>' : '') + `</div></div>`;
   }
   h += `</div>`;
   p.innerHTML = h;
-  const marcarGrupos = () => p.querySelectorAll('[data-grupo]').forEach(cb => {
-    const ids = CAPAS_DEF.find(g => g.id === cb.dataset.grupo).capas.map(c => c[0]), on = ids.filter(capaOn).length;
+  const idsDe = cb => cb.dataset.sub ? capasDeSub(cb.dataset.sub) : CAPAS_DEF.find(g => g.id === cb.dataset.grupo).capas.map(c => c[0]);
+  const marcarGrupos = () => p.querySelectorAll('[data-grupo], [data-sub]').forEach(cb => {
+    const ids = idsDe(cb), on = ids.filter(capaOn).length;
     cb.checked = on === ids.length; cb.indeterminate = on > 0 && on < ids.length;
   });
   const cambio = () => { guardarCapas(); aplicarCapas(); pintar(); marcarGrupos(); };
   p.querySelectorAll('[data-capa]').forEach(cb => cb.onchange = () => { capaEstado[cb.dataset.capa].on = cb.checked; cambio(); });
-  p.querySelectorAll('[data-grupo]').forEach(cb => cb.onchange = () => {
-    for (const [id] of CAPAS_DEF.find(g => g.id === cb.dataset.grupo).capas) { capaEstado[id].on = cb.checked; const x = p.querySelector(`[data-capa="${id}"]`); if (x) x.checked = cb.checked; }
+  p.querySelectorAll('[data-grupo], [data-sub]').forEach(cb => cb.onchange = () => {
+    for (const id of idsDe(cb)) { capaEstado[id].on = cb.checked; const x = p.querySelector(`[data-capa="${id}"]`); if (x) x.checked = cb.checked; }
     cambio();
   });
   p.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const l = $('#cl-' + b.dataset.pl), abierto = l.hidden; l.hidden = !abierto; b.textContent = abierto ? '▾' : '▸'; b.setAttribute('aria-expanded', abierto); });
@@ -3163,7 +3198,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-re
 // ---------- Elementos y avance de obra por rubro ----------
 // Cada elemento (estructura, muro, caño o artefacto) se tilda como hecho. El avance de cada rubro se mide en su
 // unidad: estructura en m³ de hormigón, albañilería en m² de muro y sanitaria en metros de caño.
-const RUBROS = [['estructura', 'Estructura H°A', 'm³'], ['albanileria', 'Albañilería', 'm²'], ...(CTP.panos.length ? [['contrapisos', 'Albañilería · Contrapisos', 'm²']] : []), ['sanitaria', 'Instalación sanitaria', 'm']];
+const RUBROS = [['estructura', 'Estructura H°A', 'm³'], ['albanileria', 'Mampostería', 'm²', 'Albañilería'], ['contrapisos', 'Contrapisos', 'm²', 'Albañilería'], ['sanitaria', 'Instalación sanitaria', 'm']];
 function itemsObra() {
   const it = [];
   for (const e of EL) it.push({ id: e.id, rubro: 'estructura', nivel: e.l, nombre: e.n, tipo: NOM_TIPO[e.t], det: e.s || '', cant: e.vol, un: 'm³', color: `var(--s-${e.t})` });
@@ -3243,7 +3278,12 @@ function refrescarElementos() {
   const todos = itemsObra();
   const l = todos.filter(i => (!q || (i.nombre + ' ' + i.tipo + ' ' + i.det).toLowerCase().includes(q)) && (!soloPendientes || !hecho(i.id)) && (!nivelSel || visibleNivel(i.nivel)));
   let h = '';
-  for (const [r, nombre, un] of RUBROS) {
+  let grupo = null;
+  for (const [r, nombre, un, gr] of RUBROS) {
+    // los subrubros van dentro del desplegable de su rubro
+    if (grupo && grupo !== gr) h += '</details>';
+    if (gr && grupo !== gr) { const ks = RUBROS.filter(x => x[3] === gr).map(x => x[0]), G = l.filter(i => ks.includes(i.rubro)); h += `<details class="rubro" data-rubro="g:${gr}"${abiertos.has('g:' + gr) || q || G.some(i => estaElegido(i.id)) ? ' open' : ''}><summary><b>${gr}</b><span class="num">${G.length} · ${ks.length} subrubros</span></summary>`; }
+    grupo = gr || null;
     const L = l.filter(i => i.rubro === r), av = avanceDe(todos.filter(i => i.rubro === r && i.cant > 0));
     const abierto = abiertos.has(r) || q;
     h += `<details class="rubro" data-rubro="${r}"${abierto ? ' open' : ''}><summary><b>${nombre}</b><span class="num">${L.length} · ${fmt(av.pct, 0)}% hecho</span></summary>`;
@@ -3258,6 +3298,7 @@ function refrescarElementos() {
     if (!L.length) h += `<p class="nota" style="padding:4px 8px">Nada para mostrar con este filtro.</p>`;
     h += `</details>`;
   }
+  if (grupo) h += '</details>';
   cont.innerHTML = h;
   cont.querySelectorAll('[data-mixto]').forEach(c => c.indeterminate = true);
   // el tilde del nivel marca lo hecho; no pliega ni despliega
@@ -3279,9 +3320,9 @@ function refrescarAvance() {
   let h = `<section><p class="nota" style="margin:0">${hayOculto() ? '<b>Solo lo visible:</b> el avance suma lo que está a la vista en el modelo. ' : ''}En el modelo, mientras estás en esta pestaña, lo hecho se ve con su color y lo que falta, transparente. Tildá lo hecho desde <b>Elementos</b>, desde la ficha de cada elemento o por nivel acá abajo: lo ven todos.</p></section>`;
   const locales = Object.keys(hechosLocales).filter(id => !hechoMeta[id] && (porId[id] || SANP[id]));
   if (locales.length) h += `<section class="aviso"><span>Tenés <b>${locales.length}</b> elemento${locales.length === 1 ? '' : 's'} marcado${locales.length === 1 ? '' : 's'} como hecho${locales.length === 1 ? '' : 's'} solo en este navegador (de antes de compartir el avance).</span><button class="btn prim" type="button" id="compartirLocales">Compartirlos</button></section>`;
-  for (const [r, nombre, un] of RUBROS) {
+  for (const [r, nombre, un, gr] of RUBROS) {
     const L = todos.filter(i => i.rubro === r), a = avanceDe(L);
-    h += `<section class="avance-total"><h2>${nombre}</h2>
+    h += `<section class="avance-total"><h2>${gr ? gr + ' · ' : ''}${nombre}</h2>
       <div class="big">${fmt(a.pct, 0)}%<small>${fmt(a.h, 1)} de ${fmt(a.t, 1)} ${un} hechos</small></div>
       <div class="barra-av"><i style="width:${a.pct}%;background:var(--ok)"></i></div>
       <div class="lista-av">${NIV.slice().reverse().map(n => { const N = L.filter(i => i.nivel === n.id); if (!N.length) return ''; const x = avanceDe(N);
