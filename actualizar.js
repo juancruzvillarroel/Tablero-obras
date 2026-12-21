@@ -31,9 +31,10 @@ const OBRAS = {
       es: { tipo: 'dwg', copia: 'rich_es.dwg', dxf: 'rich_es.dxf', leer: [['.', 'parse.js', 'rich_es.dxf'], ['.', 'extract.js']], hecho: ['dxf.json'] },
       san: { tipo: 'dwg', copia: 'san/ins.dwg', dxf: 'san/ins.dxf', leer: [['san', 'parse.js', 'ins.dxf']], hecho: ['san/dxf.json'] },
       alb: { tipo: 'dwg', copia: 'alb/muros.dwg', dxf: 'alb/muros.dxf', leer: [['alb', 'inspeccion.js']], hecho: ['alb/muros.json'] },
+      ctp: { tipo: 'dwg', copia: 'alb/contrapisos.dwg', dxf: 'alb/contrapisos.dxf', leer: [['alb', '../san/parse.js', 'contrapisos.dxf']], hecho: ['alb/dxf.json'] },
     },
-    cadena: [['skp', 'extraer-skp.js'], ['skp', 'datos-tablero.js'], ['san', 'pases.js'], ['san', 'armar.js'], ['san', 'arquitectura.js'], ['alb', 'armar-muros2.js'], ['alb', 'separar.js'], ['alb', 'dinteles.js']],
-    salidas: ['skp/skp.json', 'skp/modelo-skp.json', 'skp/tablero-datos.json', 'skp/modelo.skp', 'dxf.json', 'modelo.json', 'san/dxf.json', 'san/pases.json', 'san/sanitaria.json', 'alb/muros.dxf', 'alb/muros.json', 'alb/albanileria.json'],
+    cadena: [['skp', 'extraer-skp.js'], ['skp', 'datos-tablero.js'], ['san', 'pases.js'], ['san', 'armar.js'], ['san', 'arquitectura.js'], ['alb', 'armar-muros2.js'], ['alb', 'separar.js'], ['alb', 'dinteles.js'], ['alb', 'contrapisos.js']],
+    salidas: ['skp/skp.json', 'skp/modelo-skp.json', 'skp/tablero-datos.json', 'skp/modelo.skp', 'dxf.json', 'modelo.json', 'san/dxf.json', 'san/pases.json', 'san/sanitaria.json', 'alb/muros.dxf', 'alb/muros.json', 'alb/albanileria.json', 'alb/contrapisos.dxf', 'alb/dxf.json', 'alb/contrapisos.json'],
   },
   habana: {
     procesos: {
@@ -168,11 +169,12 @@ async function publicar(mensaje) {
 function resumen(id) {
   const P = leerObras().find(p => p.id === id);
   const leerJ = f => { try { return f ? JSON.parse(fs.readFileSync(path.join(RAIZ, f), 'utf8')) : null; } catch (e) { return null; } };
-  const D = leerJ(P.datos), S = leerJ(P.san), A = leerJ(P.alb);
+  const D = leerJ(P.datos), S = leerJ(P.san), A = leerJ(P.alb), C = leerJ(P.ctp);
   return {
     elementos: D ? D.elementos.length : 0, hormigon: D ? D.elementos.reduce((a, e) => a + e.vol, 0) : 0,
     pases: S ? (S.pasesIng || []).length : 0, tramos: S ? (S.tramos || []).length : 0,
     muros: A ? A.muros.length : 0, superficie: A ? A.muros.reduce((a, m) => a + m.sup, 0) : 0,
+    contrapisos: C ? C.panos.reduce((a, p) => a + p.sup, 0) : 0,
     // lo que el lector del modelo no pudo usar (grupos que no conoce): se muestra en el resultado
     avisos: (D && D.avisos) || [],
     sinM3: D ? D.elementos.filter(e => !(e.vol > 0.0005)).length : 0,
@@ -192,6 +194,7 @@ function rarezas(a, d) {
   if (a.tramos >= 20 && d.tramos < a.tramos * 0.7) R.push(`La instalación sanitaria tiene muchos menos caños (${f(a.tramos)} → ${f(d.tramos)}): ¿el plano cambió de organización?`);
   if (a.muros >= 10 && d.muros < a.muros * 0.9) R.push(`La albañilería tiene ${f(a.muros - d.muros)} muros menos (${f(a.muros)} → ${f(d.muros)}).`);
   if (a.superficie >= 50 && pct(a.superficie, d.superficie) > 15) R.push(`La superficie de muros cambia ${f(pct(a.superficie, d.superficie))}% (${f(a.superficie)} → ${f(d.superficie)} m²).`);
+  if (a.contrapisos >= 50 && pct(a.contrapisos, d.contrapisos) > 15) R.push(`La superficie de contrapisos cambia ${f(pct(a.contrapisos, d.contrapisos))}% (${f(a.contrapisos)} → ${f(d.contrapisos)} m²).`);
   // Un nivel que pierde más de la mitad de sus piezas (el 16/12 el 1° piso de Condarco quedó vacío y el total solo
   // bajaba 7 %: no saltaba)
   for (const [niv, n] of Object.entries(a.porNivel || {})) { const m = (d.porNivel || {})[niv] || 0; if (n >= 5 && m < n / 2) R.push(`${(d.nombresNivel || a.nombresNivel || {})[niv] || niv} queda con ${f(m)} piezas (antes ${f(n)}).`); }
@@ -355,9 +358,9 @@ async function cargarUnaVez(id, indice, avisar, op) {
 // y el plano del ingeniero de Argerich lo usan la estructura y la instalación, así que esos se reemplazan agregando
 // otro del mismo tipo. Agregar toma un archivo de la carpeta de la obra: si es de un tipo que la obra ya sabe leer,
 // lo carga (y reemplaza al anterior de ese tipo); si no, queda en la lista como pendiente de procesar.
-const ROLES = id => ({ arq: 'Planta de arquitectura', skp: 'Modelo de estructura', es: id === 'habana' || id === 'condarco' ? 'Plano de estructura y pases en losa' : 'Plano de estructura del ingeniero', san: 'Instalación sanitaria', alb: 'Albañilería' });
+const ROLES = id => ({ arq: 'Planta de arquitectura', skp: 'Modelo de estructura', es: id === 'habana' || id === 'condarco' ? 'Plano de estructura y pases en losa' : 'Plano de estructura del ingeniero', san: 'Instalación sanitaria', alb: 'Albañilería', ctp: 'Contrapisos' });
 // Qué dato de la obra sale de cada archivo (se apaga al quitarlo y se vuelve a prender al agregarlo)
-const DATOS = { argerich: { san: ['san', 'san/sanitaria.json'], alb: ['alb', 'alb/albanileria.json'] }, habana: { es: ['san', 'hab/sanitaria.json'] }, libertador: { alb: ['alb', 'lib/alb/albanileria.json'], san: ['san', 'lib/san/sanitaria.json'] }, condarco: { san: ['san', 'cdc/san/sanitaria.json'] } };
+const DATOS = { argerich: { san: ['san', 'san/sanitaria.json'], alb: ['alb', 'alb/albanileria.json'], ctp: ['ctp', 'alb/contrapisos.json'] }, habana: { es: ['san', 'hab/sanitaria.json'] }, libertador: { alb: ['alb', 'lib/alb/albanileria.json'], san: ['san', 'lib/san/sanitaria.json'] }, condarco: { san: ['san', 'cdc/san/sanitaria.json'] } };
 function motivoNoQuitar(id, a) {
   if (a.pendiente) return null;
   if (a.proceso === 'skp') return 'Es el modelo base de la obra. Para cambiarlo, agregá otro SketchUp como "Modelo de estructura" y reemplaza a este.';

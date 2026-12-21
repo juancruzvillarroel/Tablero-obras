@@ -29,7 +29,7 @@ module.exports = { estadoArchivos };
 if (require.main !== module) return;
 const proyectos = (process.argv[3] ? leer(lista) : require('./obras.js').leerObras()).map(p => {
   const { raiz: _r, archivos = [], ...resto } = p;
-  return { ...resto, archivos: estadoArchivos(p), datos: leer(p.datos), san: leer(p.san), alb: leer(p.alb) };
+  return { ...resto, archivos: estadoArchivos(p), datos: leer(p.datos), san: leer(p.san), alb: leer(p.alb), ctp: leer(p.ctp) };
 });
 const B = String.fromCharCode(92), esc = s => s.split('</').join('<' + B + '/');
 const t = fs.readFileSync(path.join(raiz, 'skp/tablero.template.html'), 'utf8');
