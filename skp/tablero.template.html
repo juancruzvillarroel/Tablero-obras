@@ -3341,17 +3341,29 @@ function refrescarAvance() {
 // (el horizontal se engancha en los niveles de losa y a 1,20 m sobre cada uno, la altura de corte de una planta; el
 // vertical, en las caras y ejes de columnas y tabiques) o desde la barra de arriba. Se elige qué lado se ve. Los
 // cómputos cuentan solo ese lado; una pieza cortada cuenta el volumen real que queda de ese lado.
-var corte = null;   // { eje, c, mas } o null. eje de la escena: 'y' horizontal, 'x' o 'z' vertical; c en metros; mas: se ve el lado de coordenadas mayores
-const planoCorte = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+// Varios planos a la vez: cada uno oculta su lado; se ve y se computa lo que queda adentro de todos (por ejemplo, un
+// horizontal arriba y otro abajo dejan un piso solo; dos verticales, una franja del edificio).
+// cortes: todos los planos { eje, c, mas, plano, ay } (eje de la escena: 'y' horizontal, 'x' o 'z' vertical; c en
+// metros; mas: se ve el lado de coordenadas mayores; ay: plano translúcido, contorno y manija). corte: el elegido, el que
+// mueven la barra de arriba y el menú (su manija se ve más fuerte); se elige tocando su manija o su número en la barra.
+var cortes = [], corte = null;
 renderer.localClippingEnabled = false;
 const esVertical = () => !!corte && corte.eje !== 'y';
-// Fracción de un tramo [a0, a1] sobre el eje del corte que queda del lado visible
-function fracRango(a0, a1) {
-  if (!corte) return 1;
-  const menos = a1 <= corte.c ? 1 : a0 >= corte.c ? 0 : (corte.c - a0) / Math.max(a1 - a0, 1e-6);
-  return corte.mas ? 1 - menos : menos;
+const ejesCorte = () => [...new Set(cortes.map(p => p.eje))];
+// Lo que queda visible en un eje: [desde, hasta] (null si ningún plano corta ese eje)
+function intervalo(eje) {
+  let lo = -Infinity, hi = Infinity, hay = false;
+  for (const p of cortes) if (p.eje === eje) { hay = true; if (p.mas) lo = Math.max(lo, p.c); else hi = Math.min(hi, p.c); }
+  return hay ? [lo, hi] : null;
 }
-const delLado = p => !corte || (corte.mas ? p[corte.eje] >= corte.c - 0.002 : p[corte.eje] <= corte.c + 0.002);
+// Fracción de un tramo [a0, a1] de un eje que queda del lado visible de los planos de ese eje
+function fracEje(eje, a0, a1) {
+  const r = intervalo(eje); if (!r) return 1;
+  const [lo, hi] = r; if (hi < lo) return 0;
+  if (a1 - a0 < 1e-6) return a0 >= lo - 0.002 && a0 <= hi + 0.002 ? 1 : 0;
+  return Math.max(0, Math.min(a1, hi) - Math.max(a0, lo)) / (a1 - a0);
+}
+const delLado = p => cortes.every(q => q.mas ? p[q.eje] >= q.c - 0.002 : p[q.eje] <= q.c + 0.002);
 // Vértices de un elemento en metros y en coordenadas de la escena, rotados con una permutación cíclica (no cambia la
 // orientación de las caras) para que el eje del corte quede tercero: así el mismo cálculo sirve para cualquier plano.
 const PERM = { x: [1, 2, 0], y: [2, 0, 1], z: [0, 1, 2] };
@@ -3364,29 +3376,42 @@ function vertsEje(e, eje) {
   }
   out.lo = lo; out.hi = hi; return e._ve[eje] = out;
 }
-const fEl = e => { if (!corte) return 1; const w = vertsEje(e, corte.eje); return fracRango(w.lo, w.hi); };
+const fEl = e => { let f = 1; for (const eje of ejesCorte()) { const w = vertsEje(e, eje); f *= fracEje(eje, w.lo, w.hi); } return f; };
 function rangoMuro(m, eje) {
   if (eje === 'y') return [m.z0, m.z1];
   let a = 1e9, b = -1e9;
   for (const [x0, y0, x1, y1] of m.cajas) for (const s of eje === 'x' ? [x0 - OX, x1 - OX] : [-(y0 - OY), -(y1 - OY)]) { a = Math.min(a, s); b = Math.max(b, s); }
   return [a, b];
 }
-const fMuro = m => corte ? fracRango(...rangoMuro(m, corte.eje)) : 1;
+const fMuro = m => { let f = 1; for (const eje of ejesCorte()) f *= fracEje(eje, ...rangoMuro(m, eje)); return f; };
 function rangoTramo(t, eje) {
   t._r ||= {};
   if (!t._r[eje]) { let a = 1e9, b = -1e9; for (let i = 0; i < t.p.length; i += 3) { const s = eje === 'x' ? t.p[i] / 100 - OX : eje === 'y' ? t.p[i + 2] / 100 : -(t.p[i + 1] / 100 - OY); a = Math.min(a, s); b = Math.max(b, s); } t._r[eje] = [a, b]; }
   return t._r[eje];
 }
+<<<<<<< Updated upstream
 function rangoCtp(s, eje) { const b = s._b ||= new THREE.Box3().setFromObject(s.m); return [b.min[eje], b.max[eje]]; }
 const fSan = s => !corte ? 1 : s.k === 'ctp' ? fracRango(...rangoCtp(s, corte.eje)) : s.k === 'tramo' ? fracRango(...rangoTramo(s.o, corte.eje)) : s.centro ? (delLado(s.centro) ? 1 : 0) : 1;
+=======
+const fSan = s => !cortes.length ? 1 : s.k === 'tramo' ? ejesCorte().reduce((f, eje) => f * fracEje(eje, ...rangoTramo(s.o, eje)), 1) : s.centro ? (delLado(s.centro) ? 1 : 0) : 1;
+>>>>>>> Stashed changes
 // Volumen real del lado visible: se recorta la malla contra el plano y se integra (w - h)·nw sobre lo que queda del
 // lado de abajo del eje (teorema de la divergencia con el campo (0, 0, w - h): la tapa del corte no suma). Así una
 // base con la zapata abajo y el fuste angosto arriba cuenta lo que de verdad queda, no una proporción de su altura.
 // Si la malla no es cerrada o su volumen no coincide con el del elemento, se mide con rayos (rayosBajo).
+// Con varios planos: en cada eje, lo que queda entre sus planos (debajo del de arriba menos debajo del de abajo); con
+// planos en ejes distintos se multiplican (exacto para piezas rectas, como casi todas).
 function fraccionVol(e) {
-  const fl = fEl(e); if (!corte || fl === 0 || fl === 1) return fl;
-  const clave = corte.eje + corte.c + (corte.mas ? 'a' : 'b'); if (e._fc && e._fc.k === clave) return e._fc.f;
-  const v = vertsEje(e, corte.eje), h = corte.c; let vb = 0, vt = 0;
+  const fl = fEl(e); if (!cortes.length || fl === 0 || fl === 1) return fl;
+  let f = 1;
+  for (const eje of ejesCorte()) { const [lo, hi] = intervalo(eje); if (hi < lo) return 0; f *= Math.max(0, (Number.isFinite(hi) ? bajoDe(e, eje, hi) : 1) - (Number.isFinite(lo) ? bajoDe(e, eje, lo) : 0)); }
+  return Math.min(1, f);
+}
+// Fracción del volumen de la pieza con coordenada (en ese eje) menor que h
+function bajoDe(e, eje, h) {
+  const v = vertsEje(e, eje); if (h <= v.lo) return 0; if (h >= v.hi) return 1;
+  e._bajo ||= {}; const clave = eje + h; if (clave in e._bajo) return e._bajo[clave];
+  let vb = 0, vt = 0;
   const sa = (a, b, c) => ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
   const tri = (a, b, c, hh) => sa(a, b, c) * ((a[2] + b[2] + c[2]) / 3 - hh);
   for (let i = 0; i < v.length; i += 9) {
@@ -3400,8 +3425,7 @@ function fraccionVol(e) {
   const vref = e.volBruto ?? e.vol;
   if (Math.abs(Math.abs(vt) - vref) <= 0.05 * vref + 0.01 && Math.abs(vt) > 1e-6) menos = Math.min(1, Math.max(0, vb / vt));
   else menos = rayosBajo(v, h);     // pieza que no cierra en el SketchUp: se mide con rayos, como su volumen
-  const f = corte.mas ? 1 - menos : menos;
-  e._fc = { k: clave, f }; return f;
+  return e._bajo[clave] = menos;
 }
 // Fracción del volumen con tercera coordenada menor que h, medida con rayos paralelos a ese eje cada 1 cm (para piezas
 // cuya malla no cierra). Los rayos solo cruzan caras que no son paralelas a ellos, así que un hueco en esas no afecta.
@@ -3428,11 +3452,11 @@ function rangoDesc(d, eje) {
   if (d.x0 == null) return null;
   return eje === 'x' ? [d.x0 - OX, d.x1 - OX] : [-(d.y1 - OY), -(d.y0 - OY)];
 }
-const fracDesc = (d, e) => { if (!corte) return 1; const r = rangoDesc(d, corte.eje); return r ? fracRango(r[0], r[1]) : fraccionVol(e); };
+const fracDesc = (d, e) => { if (!cortes.length) return 1; let f = 1; for (const eje of ejesCorte()) { const r = rangoDesc(d, eje); if (!r) return fraccionVol(e); f *= fracEje(eje, r[0], r[1]); } return f; };
 const volVisible = e => Math.max(0, (e.volBruto ?? e.vol) * fraccionVol(e) - descActivos(e).reduce((s, d) => s + d.vol * fracDesc(d, e), 0));
 const enCorte = e => { const fl = fEl(e); if (fl >= 1) return e; return { ...e, vol: volVisible(e), enc: e.enc * fl }; };
-// Muros: con corte horizontal se recorta su alto; con uno vertical, su largo (el alto queda igual).
-const enCorteMuro = m => { const n = netoMuro(m), f = fMuro(m); return { ...m, supBruto: m.sup, sup: n.sup * f, vol: n.vol * f, alto: f >= 1 || esVertical() ? m.alto : m.alto * f }; };
+// Muros: los planos horizontales recortan su alto; los verticales, su largo (el alto queda igual).
+const enCorteMuro = m => { const n = netoMuro(m), f = fMuro(m); return { ...m, supBruto: m.sup, sup: n.sup * f, vol: n.vol * f, alto: m.alto * fracEje('y', m.z0, m.z1) }; };
 function factorId(id) {
   if (porId[id]) { const e = porId[id]; return e.vol > 0 ? volVisible(e) / e.vol : fraccionVol(e); }
   if (id.startsWith('muro:')) { const m = muroPorId[id.slice(5)]; return m ? fMuro(m) : 1; }
@@ -3442,15 +3466,20 @@ function factorId(id) {
 // Ayudas visuales (plano translúcido, contorno y manija): van en una escena aparte que no se recorta.
 const escenaCorte = new THREE.Scene();
 const tamCorte = CAJA.getSize(new THREE.Vector3()), cenCorte = CAJA.getCenter(new THREE.Vector3());
-const lamina = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: css('--ink'), transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
-const borde = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: css('--ink') }));
 const geoFlechas = merge([new THREE.ConeGeometry(0.22, 0.4, 16).translate(0, 0.45, 0), new THREE.ConeGeometry(0.22, 0.4, 16).rotateX(Math.PI).translate(0, -0.45, 0), new THREE.CylinderGeometry(0.06, 0.06, 0.6, 10)]);
-const manija = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: css('--ink') }));
-const grupoCorte = new THREE.Group(); grupoCorte.add(lamina, borde, manija); escenaCorte.add(grupoCorte);
-grupoCorte.visible = false;
-let ejeAyudas = null;
-function armarAyudas(eje) {
-  if (ejeAyudas === eje) return; ejeAyudas = eje;
+// Cada plano tiene sus ayudas (plano translúcido, contorno y manija). Las del elegido se ven más fuertes.
+function ayudasNuevas() {
+  const lamina = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: css('--ink'), transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+  const borde = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: css('--ink'), transparent: true }));
+  const manija = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: css('--ink') }));
+  const grupo = new THREE.Group(); grupo.add(lamina, borde, manija); escenaCorte.add(grupo);
+  return { grupo, lamina, borde, manija, eje: null };
+}
+const colorManija = p => p === corte ? css('--ink') : '#8d97a3';
+function armarAyudas(p) {
+  const { lamina, borde, manija } = p.ay, eje = p.eje;
+  p.ay.manija.material.color.set(colorManija(p)); p.ay.borde.material.opacity = p === corte ? 1 : 0.35;
+  if (p.ay.eje === eje) return; p.ay.eje = eje;
   const m = 1.5;
   const g = eje === 'y' ? new THREE.PlaneGeometry(tamCorte.x + 2 * m, tamCorte.z + 2 * m).rotateX(-Math.PI / 2)
     : eje === 'x' ? new THREE.PlaneGeometry(tamCorte.z + 2 * m, tamCorte.y + 2 * m).rotateY(Math.PI / 2)
@@ -3475,7 +3504,9 @@ barraCorte.innerHTML = `<b>Plano de sección</b>
   <button type="button" class="btn" data-paso="1"></button>
   <input type="number" id="corteNum" class="inline-num" step="0.05" style="width:72px"> m
   <div class="seg" role="group" aria-label="Qué lado se ve"><button type="button" data-lado="menos"></button><button type="button" data-lado="mas"></button></div>
-  <button type="button" class="btn" id="corteBorrar">Borrar</button>`;
+  <button type="button" class="btn" id="corteBorrar">Borrar</button>
+  <span class="seg" id="cortesLista" role="group" aria-label="Planos de sección"></span>
+  <button type="button" class="btn" id="corteAgregar" title="Agregar otro plano de sección" aria-label="Agregar otro plano de sección">+ Plano</button>`;
 lienzo.parentElement.append(barraCorte);
 const rango = barraCorte.querySelector('#corteRango'), num = barraCorte.querySelector('#corteNum');
 // Límites del plano en cada eje. El número de la barra es la altura (horizontal) o la distancia al borde del edificio (vertical).
@@ -3496,25 +3527,36 @@ function actualizarBarra() {
   num.setAttribute('aria-label', v ? 'Distancia al borde del edificio en metros' : 'Altura en metros');
   num.title = v ? 'Distancia al borde del edificio' : 'Altura';
   if (document.activeElement !== num) num.value = (corte.c - o).toFixed(2);
+  // Con más de un plano: un botón por plano para elegir cuál se mueve
+  const L = barraCorte.querySelector('#cortesLista'); L.hidden = cortes.length < 2;
+  L.innerHTML = cortes.map((p, i) => `<button type="button" data-elegir-corte="${i}" aria-pressed="${p === corte}" title="${p.eje === 'y' ? 'Horizontal a ' + fmt(p.c, 2) + ' m' : 'Vertical a ' + fmt(p.c - origenNum(p.eje), 2) + ' m del borde'}">${i + 1} ${p.eje === 'y' ? '▬' : '▮'}</button>`).join('');
 }
+const guardarCortes = () => guardar('cortes', cortes.map(({ eje, c, mas }) => ({ eje, c, mas })));
+function nuevoCorte() { const p = { eje: 'y', c: 0, mas: false, plano: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), ay: ayudasNuevas() }; cortes.push(p); corte = p; return p; }
+function elegirCorte(p) { corte = p; for (const q of cortes) armarAyudas(q); actualizarBarra(); }
+// Mueve el plano elegido (c == null: lo borra; si no hay ninguno, crea uno)
 function ponerCorte(c, guardarlo = true, mas = corte ? corte.mas : false, eje = corte ? corte.eje : 'y') {
-  if (c == null) { corte = null; grupoCorte.visible = false; barraCorte.hidden = true; }
-  else {
-    const [lo, hi] = limites(eje); c = Math.min(hi, Math.max(lo, c)); corte = { eje, c, mas: !!mas };
+  if (c == null) {
+    if (corte) { escenaCorte.remove(corte.ay.grupo); cortes = cortes.filter(p => p !== corte); corte = cortes[cortes.length - 1] || null; }
+  } else {
+    if (!corte) nuevoCorte();
+    const [lo, hi] = limites(eje); c = Math.min(hi, Math.max(lo, c)); Object.assign(corte, { eje, c, mas: !!mas });
     // El plano deja del lado de su normal lo que se dibuja: coordenadas mayores (mas) o menores que c.
-    planoCorte.normal.set(0, 0, 0); planoCorte.normal[eje] = mas ? 1 : -1; planoCorte.constant = mas ? -c : c;
-    armarAyudas(eje); lamina.position[eje] = borde.position[eje] = manija.position[eje] = c; grupoCorte.visible = true;
-    actualizarBarra(); barraCorte.hidden = false;
+    const pl = corte.plano; pl.normal.set(0, 0, 0); pl.normal[eje] = mas ? 1 : -1; pl.constant = mas ? -c : c;
   }
+  for (const p of cortes) { armarAyudas(p); const a = p.ay; a.lamina.position[p.eje] = a.borde.position[p.eje] = a.manija.position[p.eje] = p.c; }
+  barraCorte.hidden = !corte; if (corte) actualizarBarra();
   const bs = document.querySelector('#botonSeccion'); if (bs) bs.setAttribute('aria-pressed', String(!!corte));
-  if (guardarlo) guardar('corte', corte);
+  if (guardarlo) guardarCortes();
   if (seleccion && factorId(seleccion) === 0) { seleccion = null; marcarFilaSel(); }
   pintar();
 }
 // Plano vertical: de frente a la cámara (su normal es el eje horizontal hacia donde más mira la cámara), y se ve
 // el lado de atrás, así lo cortado queda a la vista.
 function ejeVertical() { const d = camara.getWorldDirection(new THREE.Vector3()); return Math.abs(d.x) >= Math.abs(d.z) ? 'x' : 'z'; }
-function crearCorte(eje, punto) {
+// nuevo: agrega otro plano; si no, cambia la orientación del elegido
+function crearCorte(eje, punto, nuevo = false) {
+  if (nuevo && corte) nuevoCorte();
   let c, mas = false;
   if (eje === 'y') {
     c = punto ? punto.y : nivelSel ? NIV[nivIdx[nivelSel]].z + 1.2 : (CAJA.min.y + CAJA.max.y) / 2;
@@ -3557,44 +3599,48 @@ barraCorte.querySelectorAll('[data-orient]').forEach(b => b.onclick = () => {
   crearCorte(quiere === 'y' ? 'y' : ejeVertical(), null);
 });
 barraCorte.querySelector('#corteGirar').onclick = () => crearCorte(corte.eje === 'x' ? 'z' : 'x', null);
-barraCorte.querySelector('#corteBorrar').onclick = () => { ponerCorte(null); avisoBreve('Plano de sección borrado'); };
+barraCorte.querySelector('#corteBorrar').onclick = () => { ponerCorte(null); avisoBreve(cortes.length ? 'Plano borrado: quedan ' + cortes.length : 'Plano de sección borrado'); };
+barraCorte.querySelector('#corteAgregar').onclick = () => { const rc = lienzo.getBoundingClientRect(), rb = barraCorte.querySelector('#corteAgregar').getBoundingClientRect(); abrirMenuCorte(null, rb.left - rc.left, rb.top - rc.top, true, true); };
+barraCorte.addEventListener('click', ev => { const b = ev.target.closest('[data-elegir-corte]'); if (b) elegirCorte(cortes[+b.dataset.elegirCorte]); });
 
 // Arrastrar la manija (sobre la recta que pasa por ella en la dirección del eje del corte)
 const rayC = new THREE.Raycaster(), ptrC = new THREE.Vector2();
+// El plano cuya manija está bajo el puntero (el elegido primero)
+function manijaBajo(ev) { rayoCorte(ev); for (const p of [corte, ...cortes.filter(q => q !== corte)]) { if (!p) continue; p.ay.manija.updateMatrixWorld(); if (rayC.intersectObject(p.ay.manija, false).length) return p; } return null; }
 function rayoCorte(ev) { const r = lienzo.getBoundingClientRect(); ptrC.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); rayC.setFromCamera(ptrC, camVista()); }
 function posEnEje(ev) {
   rayoCorte(ev);
-  const o = manija.position.clone(), d = new THREE.Vector3(); d[corte.eje] = 1;
+  const o = corte.ay.manija.position.clone(), d = new THREE.Vector3(); d[corte.eje] = 1;
   const w = o.clone().sub(rayC.ray.origin), rd = rayC.ray.direction;
   const b = d.dot(rd), c = rd.dot(rd), dd = d.dot(w), e = rd.dot(w), den = c - b * b;
   return o[corte.eje] + (Math.abs(den) < 1e-6 ? 0 : (b * e - c * dd) / den);
 }
 let arrCorte = null;
 lienzo.addEventListener('pointerdown', ev => {
-  if (!corte || ev.button !== 0) return;
-  rayoCorte(ev); manija.updateMatrixWorld(); if (!rayC.intersectObject(manija, false).length) return;
+  if (!cortes.length || ev.button !== 0) return;
+  const p = manijaBajo(ev); if (!p) return;
+  if (p !== corte) elegirCorte(p);
   ev.stopImmediatePropagation(); ev.preventDefault();
   arrCorte = { desfase: corte.c - posEnEje(ev) }; ctrl.enabled = false; abajo = null; try { lienzo.setPointerCapture(ev.pointerId); } catch (e) {}
 }, { capture: true });
 lienzo.addEventListener('pointermove', ev => {
-  if (!corte) return;
+  if (!cortes.length) return;
   if (!arrCorte) {
     if (ev.buttons) return;
-    rayoCorte(ev); manija.updateMatrixWorld();
-    const sobre = rayC.intersectObject(manija, false).length > 0;
-    manija.material.color.set(sobre ? '#e8a33c' : css('--ink'));
-    if (sobre) { lienzo.style.cursor = esVertical() ? 'ew-resize' : 'ns-resize'; tip.hidden = true; ev.stopImmediatePropagation(); }
+    const p = manijaBajo(ev);
+    for (const q of cortes) q.ay.manija.material.color.set(q === p ? '#e8a33c' : colorManija(q));
+    if (p) { lienzo.style.cursor = p.eje !== 'y' ? 'ew-resize' : 'ns-resize'; tip.hidden = true; ev.stopImmediatePropagation(); }
     return;
   }
   ev.stopImmediatePropagation();
-  let c = posEnEje(ev) + arrCorte.desfase, sn = ev.altKey ? null : engancheCorte(c, Math.max(0.06, camara.position.distanceTo(manija.position) * 0.006));
+  let c = posEnEje(ev) + arrCorte.desfase, sn = ev.altKey ? null : engancheCorte(c, Math.max(0.06, camara.position.distanceTo(corte.ay.manija.position) * 0.006));
   if (sn) c = sn.c;
   ponerCorte(c, false);
   etqEdicion.innerHTML = (esVertical() ? `A <b class="num">${fmt(corte.c - origenNum(corte.eje), 2)} m</b> del borde` : `Corte a <b class="num">${fmt(corte.c, 2)} m</b>`) + (sn ? ' · ' + esc(sn.t) : ' <span style="color:var(--muted)">· Alt: sin enganche</span>');
   const rc = lienzo.getBoundingClientRect(); etqEdicion.hidden = false;
   etqEdicion.style.left = Math.min(ev.clientX - rc.left + 16, rc.width - etqEdicion.offsetWidth - 8) + 'px'; etqEdicion.style.top = Math.max(8, ev.clientY - rc.top - 34) + 'px';
 }, { capture: true });
-const soltarCorte = ev => { if (!arrCorte) return; arrCorte = null; ev.stopImmediatePropagation(); ctrl.enabled = true; etqEdicion.hidden = true; lienzo.style.cursor = ''; guardar('corte', corte); };
+const soltarCorte = ev => { if (!arrCorte) return; arrCorte = null; ev.stopImmediatePropagation(); ctrl.enabled = true; etqEdicion.hidden = true; lienzo.style.cursor = ''; guardarCortes(); };
 lienzo.addEventListener('pointerup', soltarCorte, { capture: true });
 lienzo.addEventListener('pointercancel', soltarCorte, { capture: true });
 
@@ -3603,20 +3649,25 @@ lienzo.addEventListener('pointercancel', soltarCorte, { capture: true });
 const menuCtx = document.createElement('div'); menuCtx.className = 'flota menu-ctx'; menuCtx.hidden = true; menuCtx.setAttribute('role', 'menu');
 lienzo.parentElement.append(menuCtx);
 let puntoMenu = null;
-function opcionesCorte(punto) {
+function opcionesCorte(punto, soloAgregar = false) {
   if (!corte) return [['crear-y', 'Crear plano de sección horizontal'], ['crear-v', 'Crear plano de sección vertical']];
+  const agregar = [['agregar-y', 'Agregar otro plano horizontal'], ['agregar-v', 'Agregar otro plano vertical']];
+  if (soloAgregar) return agregar;
   const v = esVertical();
   return [
+    cortes.length > 1 && ['nota', `Plano ${cortes.indexOf(corte) + 1} de ${cortes.length}`],
     punto && ['llevar', v ? 'Llevar el plano a este punto' : 'Llevar el plano a esta altura'],
     ['sentido', v ? 'Ver el otro lado' : corte.mas ? 'Ver hacia abajo' : 'Ver hacia arriba'],
     v && ['girar', 'Girar 90°'],
     ['orient', v ? 'Pasar a horizontal' : 'Pasar a vertical'],
-    ['borrar', 'Borrar plano de sección'],
+    ['borrar', cortes.length > 1 ? 'Borrar este plano' : 'Borrar plano de sección'],
+    ...agregar,
+    cortes.length > 1 && ['borrar-todos', 'Borrar todos los planos'],
   ].filter(Boolean);
 }
-function abrirMenuCorte(punto, x, y, arriba = false) {
+function abrirMenuCorte(punto, x, y, arriba = false, soloAgregar = false) {
   puntoMenu = punto;
-  menuCtx.innerHTML = opcionesCorte(punto).map(([k, t]) => `<button type="button" role="menuitem" data-op="${k}">${t}</button>`).join('');
+  menuCtx.innerHTML = opcionesCorte(punto, soloAgregar).map(([k, t]) => k === 'nota' ? `<div style="padding:4px 10px;font-size:11px;color:var(--muted)">${t}</div>` : `<button type="button" role="menuitem" data-op="${k}">${t}</button>`).join('');
   menuCtx.hidden = false;
   const rc = lienzo.getBoundingClientRect();
   menuCtx.style.left = Math.max(6, Math.min(x, rc.width - menuCtx.offsetWidth - 6)) + 'px';
@@ -3635,7 +3686,9 @@ menuCtx.addEventListener('click', ev => {
   const b = ev.target.closest('[data-op]'); if (!b) return;
   menuCtx.hidden = true;
   const op = b.dataset.op;
-  if (op === 'borrar') { ponerCorte(null); avisoBreve('Plano de sección borrado'); return; }
+  if (op === 'borrar') { ponerCorte(null); avisoBreve(cortes.length ? 'Plano borrado: quedan ' + cortes.length : 'Plano de sección borrado'); return; }
+  if (op === 'borrar-todos') { while (corte) ponerCorte(null, false); guardarCortes(); avisoBreve('Planos de sección borrados'); return; }
+  if (op === 'agregar-y' || op === 'agregar-v') { crearCorte(op === 'agregar-y' ? 'y' : ejeVertical(), puntoMenu, true); return; }
   if (op === 'sentido') { ponerCorte(corte.c, true, !corte.mas); avisoBreve(esVertical() ? 'Se ve el otro lado del plano' : corte.mas ? 'Se ve lo de arriba del plano' : 'Se ve lo de abajo del plano'); return; }
   if (op === 'girar') { crearCorte(corte.eje === 'x' ? 'z' : 'x', puntoMenu); return; }
   if (op === 'orient') { crearCorte(esVertical() ? 'y' : ejeVertical(), puntoMenu); return; }
@@ -3655,9 +3708,9 @@ addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menuCtx.hidden) 
 
 // Dibujo: el modelo con el corte y después las ayudas del plano sin recortar
 window.__dibujar = () => {
-  renderer.clippingPlanes = corte ? [planoCorte] : [];
+  renderer.clippingPlanes = cortes.map(p => p.plano);
   const cv = camVista(); renderer.render(escena, cv);
-  if (corte) { renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(escenaCorte, cv); renderer.autoClear = true; }
+  if (cortes.length) { renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(escenaCorte, cv); renderer.autoClear = true; }
 };
 // ---------- Medir: clic en dos puntos del modelo y muestra la distancia ----------
 // Sirve para controlar medidas contra los planos. El punto se engancha a lo más preciso que haya cerca del
@@ -3809,11 +3862,12 @@ addEventListener('keydown', ev => {
     if (escenaMedir.children.length > 2 || cursorMedir.visible || lineaPrevia.visible) { renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(escenaMedir, camVista()); renderer.autoClear = true; }
   }; }
 // Plano guardado (los guardados antes de los cortes verticales traen { z, arriba })
-{ const g = leer('corte', null);
-  if (g && Number.isFinite(g.c) && ['x', 'y', 'z'].includes(g.eje)) ponerCorte(g.c, false, !!g.mas, g.eje);
-  else if (g && Number.isFinite(g.z)) ponerCorte(g.z, false, !!g.arriba, 'y'); }
+// (antes había un solo plano guardado como 'corte'; los de antes de los verticales traen { z, arriba })
+{ const L = leer('cortes', null), g = leer('corte', null);
+  const lista = Array.isArray(L) ? L : g && Number.isFinite(g.c) ? [g] : g && Number.isFinite(g.z) ? [{ eje: 'y', c: g.z, mas: !!g.arriba }] : [];
+  for (const p of lista) if (Number.isFinite(p.c) && ['x', 'y', 'z'].includes(p.eje)) { nuevoCorte(); ponerCorte(p.c, false, !!p.mas, p.eje); } }
 
-const firmaVis = () => JSON.stringify([nivelSel, hastaAca, tiposOn, albOn, sanOn, Object.entries(capaEstado).map(([k, c]) => k + c.on), corte && [corte.eje, corte.c, corte.mas]]);
+const firmaVis = () => JSON.stringify([nivelSel, hastaAca, tiposOn, albOn, sanOn, Object.entries(capaEstado).map(([k, c]) => k + c.on), cortes.map(p => [p.eje, p.c, p.mas])]);
 let firmaVista = null;
 const pintarBase = pintar;
 pintar = function () {
