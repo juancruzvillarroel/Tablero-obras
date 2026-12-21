@@ -30,9 +30,10 @@
       {
         "rol": "Albañilería",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/04_ALBAÑILERÍA/01_MUROS/DWG/RICH_ALB_MUROS.dwg",
-        "cargado": "2026-11-19T15:52:55.555Z",
-        "tam": 591315,
-        "proceso": "alb"
+        "cargado": "2026-12-21T17:38:18.124Z",
+        "tam": 433971,
+        "proceso": "alb",
+        "mtime": "2026-12-14T19:27:02.000Z"
       },
       {
         "rol": "Instalación sanitaria",
