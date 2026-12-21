@@ -8,11 +8,13 @@ const tab = JSON.parse(fs.readFileSync('../skp/tablero-datos.json'));
 const Z = Object.fromEntries(tab.niveles.map(n => [n.id, n.z]));
 const CAPAS = ['1.4 ESTRUCTURA', '1.3 LAD 12 PORTANTE', '1.2 LAD 12', '1.1 LAD 8'];
 const TIPOS = [null, { tipo: 'portante12', nombre: 'Ladrillo portante 12', esp: 0.15 }, { tipo: 'hueco12', nombre: 'Ladrillo hueco 12', esp: 0.15 }, { tipo: 'hueco8', nombre: 'Ladrillo hueco 8', esp: 0.10 }];
+// fijo: alto de todos los muros del piso, sin mirar la estructura. El 5° va a 2,60 m por ahora (pedido del 21/12/2026):
+// falta completar la estructura de arriba. Cuando esté, sacar "fijo" acá y en dinteles.js y revisar el nivel de techo.
 const BANDAS = [
   { y0: 105, pisos: [{ id: 'PB', z: 0, techo: 'sPB' }] },
   { y0: 90, pisos: [{ id: 'P1', z: Z.sPB, techo: 's1' }, { id: 'P2', z: Z.s1, techo: 's2' }, { id: 'P3', z: Z.s2, techo: 's3' }] },
   { y0: 75, pisos: [{ id: 'P4', z: Z.s3, techo: 's4' }] },
-  { y0: 60, pisos: [{ id: 'P5', z: Z.s4, techo: 's5', libre: 2.0 }] },
+  { y0: 60, pisos: [{ id: 'P5', z: Z.s4, techo: 's5', fijo: 2.6 }] },
   { y0: 45, pisos: [{ id: 'SM', z: Z.s5, techo: 'sSM' }] },
 ];
 const R = 0.01, GX0 = 46.4, GX1 = 66.6;
@@ -111,10 +113,10 @@ for (const B of BANDAS) {
         const kk = Math.round(z * 100); nTot++; if (hit) { nHit++; tops[kk] = (tops[kk] || 0) + 1; } else libres[kk] = (libres[kk] || 0) + 1;
       }
       if (nHit < nTot / 3) for (const k in libres) tops[k] = (tops[k] || 0) + libres[k] + nTot;
-      const top = Object.keys(tops).length ? +Object.entries(tops).sort((a, b) => b[1] - a[1])[0][0] / 100 : P.z + (P.libre || 2.6);
+      const top = P.fijo ? P.z + P.fijo : Object.keys(tops).length ? +Object.entries(tops).sort((a, b) => b[1] - a[1])[0][0] / 100 : P.z + (P.libre || 2.6);
       const alto = top - P.z, largo = planta / T.esp;
       muros.push({ piso: P.id, tipo: T.tipo, nombreTipo: T.nombre, esp: T.esp, espDib: +anchoMax.toFixed(3), cajas, z0: +P.z.toFixed(3), z1: +top.toFixed(3), alto: +alto.toFixed(3),
-        planta: +planta.toFixed(4), largo: +largo.toFixed(2), sup: +(largo * alto).toFixed(2), vol: +(planta * alto).toFixed(3), sinLosa: !!P.libre && Math.abs(alto - P.libre) < 0.01 });
+        planta: +planta.toFixed(4), largo: +largo.toFixed(2), sup: +(largo * alto).toFixed(2), vol: +(planta * alto).toFixed(3), sinLosa: !!P.fijo || (!!P.libre && Math.abs(alto - P.libre) < 0.01) });
     }
   }
 }

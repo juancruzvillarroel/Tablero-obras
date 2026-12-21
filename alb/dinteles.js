@@ -13,11 +13,12 @@ const muros = A.muros.filter(m => !m.dintel && !m.sobreViga);
 const PASO_LIBRE = 2.05, ANCHO = [0.5, 1.6];
 const Z = Object.fromEntries(tab.niveles.map(n => [n.id, n.z]));
 // Plantas del CAD (franjas de 15 m) y origen del modelo: los mismos que armar-muros2.js
+// fijo: alto supuesto de todo el piso (ver armar-muros2.js)
 const BANDAS = [
   { y0: 105, pisos: [{ id: 'PB', z: 0, techo: 'sPB' }] },
   { y0: 90, pisos: [{ id: 'P1', z: Z.sPB, techo: 's1' }, { id: 'P2', z: Z.s1, techo: 's2' }, { id: 'P3', z: Z.s2, techo: 's3' }] },
   { y0: 75, pisos: [{ id: 'P4', z: Z.s3, techo: 's4' }] },
-  { y0: 60, pisos: [{ id: 'P5', z: Z.s4, techo: 's5' }] },
+  { y0: 60, pisos: [{ id: 'P5', z: Z.s4, techo: 's5', fijo: 2.6 }] },
   { y0: 45, pisos: [{ id: 'SM', z: Z.s5, techo: 'sSM' }] },
 ];
 const TIPOS = { '1.3 LAD 12 PORTANTE': { tipo: 'portante12', nombre: 'Ladrillo portante 12', esp: 0.15 }, '1.2 LAD 12': { tipo: 'hueco12', nombre: 'Ladrillo hueco 12', esp: 0.15 }, '1.1 LAD 8': { tipo: 'hueco8', nombre: 'Ladrillo hueco 8', esp: 0.10 } };
@@ -30,6 +31,7 @@ const PUERTAS = [
 // Vanos abiertos hasta arriba: las cotas los marcan como una puerta, pero no llevan dintel. p: un punto del vano.
 const ABIERTOS = [
   { y0: 90, p: [16.04, 34.5] },   // pisos 1 a 3: paso al vestidor
+  { y0: 60, p: [19.55, 33.65] },   // 5° piso: paso al vestidor
 ];
 const aM = (p, y0) => [p.x - 41.511, p.y - y0 + 25.589];
 
@@ -64,13 +66,13 @@ for (const B of BANDAS) {
       const tops = {}; for (let s = 0.05; s < ancho; s += 0.05) { const z = ax ? fondoEn(P.techo, med, h0 + s) : fondoEn(P.techo, h0 + s, med); if (isFinite(z) && z > P.z + 0.3 && z <= P.z + 4) { const k = Math.round(z * 100); tops[k] = (tops[k] || 0) + 1; } }
       // Sin estructura justo encima (un hueco en la losa): hasta donde llegan los muros de al lado. Si esos muros tampoco
       // tienen techo (sinLosa: su alto es supuesto), no se sabe hasta dónde va: no se agrega y se avisa.
-      let top = Object.keys(tops).length ? +Object.entries(tops).sort((p, q) => q[1] - p[1])[0][0] / 100 : null;
+      let top = P.fijo ? P.z + P.fijo : Object.keys(tops).length ? +Object.entries(tops).sort((p, q) => q[1] - p[1])[0][0] / 100 : null;
       if (top == null) { const v = muros.filter(m => m.piso === P.id && !m.sinLosa).map(m => ({ m, q: caja(m) })).filter(({ q }) => q[0] < r[2] + 0.1 && q[2] > r[0] - 0.1 && q[1] < r[3] + 0.1 && q[3] > r[1] - 0.1); if (v.length) top = Math.min(...v.map(({ m }) => m.z1)); }
       if (top == null) { sinTecho.push(`${P.id} ${r.join(' ')}`); continue; }
       const z0 = +(P.z + PASO_LIBRE).toFixed(3), alto = +(top - z0).toFixed(3); if (alto < 0.05) continue;
       const esp = t1 - t0;
       dinteles.push({ piso: P.id, tipo: T.tipo, nombreTipo: T.nombre, esp: T.esp, espDib: +esp.toFixed(3), cajas: [r], z0, z1: +top.toFixed(3), alto, planta: +(ancho * esp).toFixed(4), largo: +ancho.toFixed(2),
-        sup: +(ancho * alto).toFixed(2), vol: +(ancho * esp * alto).toFixed(3), sinLosa: false, dintel: true, vano: +ancho.toFixed(2), sobre: junto.map(s => 'M-' + P.id + s) });
+        sup: +(ancho * alto).toFixed(2), vol: +(ancho * esp * alto).toFixed(3), sinLosa: !!P.fijo, dintel: true, vano: +ancho.toFixed(2), sobre: junto.map(s => 'M-' + P.id + s) });
     }
   };
   const aMano = PUERTAS.filter(p => p.y0 === B.y0).map(p => ({ ...p, ax: p.r[2] - p.r[0] >= p.r[3] - p.r[1] ? 0 : 1 }));
