@@ -137,20 +137,26 @@ for (const m of muros) {
 // --- Sala de máquinas: ladrillo hasta la estructura en todo el perímetro ---
 // armar-muros2.js le da a cada muro una sola altura, la de las vigas bajas, pero una parte del techo está más arriba
 // (losa L3). En cada tramo donde arriba del muro queda un vano se suma un muro aparte (M-SM-…s) hasta la losa o viga
-// que tiene encima. Donde hay columna, tabique o viga no queda vano.
+// que tiene encima. Se rellena todo el perímetro, también donde pasa una columna o un tabique del 5° (pedido del
+// 21/12/2026: con solo este nivel a la vista se veían huecos); el tablero descuenta del cómputo lo que se pisa con la
+// estructura. Solo queda sin ladrillo donde ya hay viga o losa apoyada en el muro.
 const completan = [];
-const ESTR = tab.elementos.filter(e => ['s5', 'sSM'].includes(e.l) && ['losa', 'viga', 'columna', 'tabique', 'escalera'].includes(e.t)).map(triangulos);
+const ESTR = tab.elementos.filter(e => ['s5', 'sSM'].includes(e.l) && ['losa', 'viga'].includes(e.t)).map(triangulos);
 // de dónde a dónde ocupa cada pieza de estructura la vertical de un punto
 const ocupa = (x, y) => ESTR.map(T => [fondoTri(T, x, y), -fondoTri(T.map(t => t.map(p => [p[0], p[1], -p[2]])), x, y)]).filter(q => isFinite(q[0]));
 for (const m of muros.filter(m => m.piso === 'SM' && m.cajas.length === 1)) {
   const q = m.cajas[0], ax = q[2] - q[0] >= q[3] - q[1] ? 0 : 1, med = (q[1 - ax] + q[3 - ax]) / 2, tramos = [];
   for (let i = 0, n = Math.round((q[ax + 2] - q[ax]) / 0.01); i < n; i++) {
     const s = q[ax] + (i + 0.5) * 0.01, V = ocupa(...(ax ? [med, s] : [s, med]));
-    const arriba = V.map(v => v[0]).filter(z => z > m.z1 + 0.05), libre = arriba.length && !V.some(v => v[0] <= m.z1 + 0.05 && v[1] > m.z1 + 0.05);
-    const top = libre ? +Math.min(...arriba).toFixed(2) : null, u = tramos.at(-1);
+    const fondo = L => { const z = L.map(v => v[0]).filter(z => z > m.z1 + 0.05); return z.length ? +Math.min(...z).toFixed(2) : null; };
+    // sin viga ni losa justo encima (sobre una columna): hasta la losa de al lado, del lado de adentro
+    const lado = (q[3 - ax] - q[1 - ax]) / 2 + 0.1, apoyada = V.some(v => v[0] <= m.z1 + 0.05 && v[1] > m.z1 + 0.05);
+    const top = apoyada ? null : fondo(V) ?? fondo([-lado, lado].flatMap(o => ocupa(...(ax ? [med + o, s] : [s, med + o])))) ?? 0, u = tramos.at(-1);
     if (u && u.top === top) u.b = i + 1; else tramos.push({ a: i, b: i + 1, top });
   }
-  const L = tramos.filter(t => t.top != null && t.b - t.a >= 10);
+  // top 0: nada cerca; toma la altura del tramo de al lado, y se juntan los que quedan iguales
+  tramos.forEach((t, i) => { if (t.top === 0) t.top = (tramos[i - 1] || {}).top || (tramos[i + 1] || {}).top || null; });
+  const L = tramos.reduce((o, t) => { const u = o.at(-1); if (u && u.b === t.a && u.top === t.top) u.b = t.b; else o.push({ ...t }); return o; }, []).filter(t => t.top && t.b - t.a >= 3);
   L.forEach((t, k) => {
     const c = [...q]; c[ax] = +(q[ax] + t.a * 0.01).toFixed(3); c[ax + 2] = +(q[ax] + t.b * 0.01).toFixed(3);
     const largo = c[ax + 2] - c[ax], planta = (c[2] - c[0]) * (c[3] - c[1]), alto = +(t.top - m.z1).toFixed(3), sufijo = 's' + (L.length > 1 ? k + 1 : '');
