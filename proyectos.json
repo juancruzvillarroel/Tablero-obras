@@ -32,10 +32,10 @@
       {
         "rol": "Albañilería",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/04_ALBAÑILERÍA/01_MUROS/DWG/RICH_ALB_MUROS.dwg",
-        "cargado": "2026-12-22T14:56:56.147Z",
-        "tam": 455884,
+        "cargado": "2026-12-22T15:31:24.280Z",
+        "tam": 425300,
         "proceso": "alb",
-        "mtime": "2026-12-22T14:24:55.000Z"
+        "mtime": "2026-12-22T15:30:53.000Z"
       },
       {
         "rol": "Instalación sanitaria",
@@ -56,9 +56,9 @@
         "rol": "Revoques",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/04_ALBAÑILERÍA/03_REVOQUES/DWG/RICH_ALB_REVOQUES.dwg",
         "proceso": "rev",
-        "cargado": "2026-12-22T14:56:56.153Z",
-        "tam": 273139,
-        "mtime": "2026-12-22T14:55:53.000Z"
+        "cargado": "2026-12-22T15:35:23.088Z",
+        "tam": 315591,
+        "mtime": "2026-12-22T15:30:44.000Z"
       }
     ]
   },
