@@ -201,7 +201,8 @@ header.obra .solo-visible, .kpi-filtro { color: #f5c04a; }
 .capa-sub ~ .capa-editor { padding-left: 56px; }
 .subrubros { display: flex; gap: 6px; flex-wrap: wrap; }
 .subrubros button { flex: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border: 1px solid var(--line); background: var(--raised); border-radius: 10px; padding: 9px 12px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--fg); }
-.subrubros button span { font: 500 12px var(--f-mono); opacity: .75; }
+.subrubros button { flex-wrap: wrap; }
+.subrubros button span { font: 500 12px var(--f-mono); opacity: .75; white-space: nowrap; }
 .subrubros button:hover { background: var(--hover); }
 .subrubros button[aria-pressed="true"] { background: var(--ink); color: var(--ink-fg); border-color: var(--ink); }
 .capa-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0 6px 40px; font-size: 12px; color: var(--fg2); }
@@ -470,6 +471,13 @@ const ALB = PROY.alb || { muros: [], avisos: [] };
 const CTP = PROY.ctp || { panos: [], pisos: {}, avisos: [] };
 const TIPOS_CTP = [['ctpInterior', 'Interior y palier', '#4fbccb'], ['ctpHumedo', 'Baño y núcleo húmedo', '#7fb446'], ['ctpInaccesible', 'Balcón y azotea inaccesible', '#c0564b'], ['ctpAccesible', 'Terraza accesible', '#9a5fc0']];
 const NOM_CTP = Object.fromEntries(TIPOS_CTP.map(t => [t[0], t[1]]));
+// Revoques: paños sobre la cara de los muros, con la altura de la mampostería. "sin": m² sin muro ni columna detrás.
+const REV = PROY.rev || { panos: [], pisos: {}, sinRevoque: [] };
+const TIPOS_REV = [['revInterior', 'Interior seco', '#efc75e'], ['revHumedo', 'Interior húmedo', '#4a90d9'], ['revExterior', 'Exterior', '#3fa66b'], ['revMedianera', 'Proyectado exterior', '#d0609f']];
+const NOM_REV = Object.fromEntries(TIPOS_REV.map(t => [t[0], t[1]]));
+// Contrapisos y revoques son paños: comparten selección, ficha, capas, Elementos y Avance
+const PANOS = { ctp: { d: CTP, uno: 'Contrapiso', rubro: 'contrapisos' }, rev: { d: REV, uno: 'Revoque', rubro: 'revoques' } }, NOM_PANO = { ...NOM_CTP, ...NOM_REV };
+const esPano = s => !!s && !!PANOS[s.k];
 const $ = s => document.querySelector(s);
 const fmt = (n, d = 2) => (n ?? 0).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -653,7 +661,8 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
     const n = f.nombre.toUpperCase(), ext = n.slice(n.lastIndexOf('.')).toLowerCase(), hay = p => opciones.some(o => o.proceso === p && o.ext === ext && !A.some(a => a.rol === o.rol));
     if (ext === '.skp' && hay('skp')) return 'skp';
     if (/CONTRAP/.test(n) && hay('ctp')) return 'ctp';
-    if (/ALB|MURO/.test(n) && !/CONTRAP/.test(n) && hay('alb')) return 'alb';
+    if (/REVOQ/.test(n) && hay('rev')) return 'rev';
+    if (/ALB|MURO/.test(n) && !/CONTRAP|REVOQ/.test(n) && hay('alb')) return 'alb';
     if (/INS|CLO|SANIT|PLUV/.test(n) && hay('san')) return 'san';
     if (/(^|[_ -])ES([_ .-]|$)|ESTRUC/.test(n) && hay('es')) return 'es';
     return opciones.some(o => o.ext === ext) ? '?' : '';
@@ -828,12 +837,12 @@ function uvMundo(geo) {
 const CAPAS_DEF = [
   { id: 'estructura', nombre: 'Estructura', capas: [['columna', 'Columnas', 'hormigon', '#ffffff'], ['viga', 'Vigas', 'hormigon', '#f2f2f2'], ['losa', 'Losas', 'hormigon', '#fbfbfb'], ['escalera', 'Escaleras', 'hormigon', '#ffffff'], ['tabique', 'Tabiques H°A', 'hormigon', '#ededed'], ['base', 'Bases', 'hormigon', '#e4e4e4'], ['viga_fundacion', 'Vigas de fundación', 'hormigon', '#e4e4e4']] },
   { id: 'albanileria', nombre: 'Albañilería', capas: [['portante12', 'Ladrillo portante 12', 'ladrillo', '#ffffff'], ['hueco12', 'Ladrillo hueco 12', 'ladrillo', '#ffdcc6'], ['hueco8', 'Ladrillo hueco 8', 'ladrillo', '#ffeedd'], ['hueco18', 'Ladrillo hueco 18', 'ladrillo', '#e4f0dc']].filter(c => c[0] !== 'hueco18' || ALB.muros.some(m => m.tipo === 'hueco18'))
-    .concat(CTP.panos.length ? TIPOS_CTP.map(([id, nombre, color]) => [id, nombre, 'liso', color]) : []) },
+    .concat([[CTP, TIPOS_CTP], [REV, TIPOS_REV]].flatMap(([d, T]) => d.panos.length ? T.map(([id, nombre, color]) => [id, nombre, 'liso', color]) : [])) },
   { id: 'sanitaria', nombre: 'Instalación sanitaria', capas: [['primaria', 'Cloacal primaria', 'liso', null], ['secundaria', 'Cloacal secundaria', 'liso', null], ['pluvial', 'Pluvial', 'liso', null], ['ventilacion', 'Ventilación y extractores', 'liso', null], ['aire', 'Desagüe aire acond.', 'liso', null], ...(MOSTRAR_ARTEFACTOS ? [['artefactos', 'Artefactos', 'liso', '#f3f4f6']] : []), ['numeros', 'N° de bajada'], ['pases', 'Faltan pases'], ['cruces', 'Cruces con vigas']] },
 ];
 // Subrubros de Albañilería: cada uno con sus capas, su lista en Elementos, su avance y su cómputo
-const SUBRUBROS = [['mamposteria', 'Mampostería'], ['contrapisos', 'Contrapisos']];
-const capasDeSub = sub => CAPAS_DEF.find(g => g.id === 'albanileria').capas.map(c => c[0]).filter(id => !!NOM_CTP[id] === (sub === 'contrapisos'));
+const SUBRUBROS = [['mamposteria', 'Mampostería'], ['contrapisos', 'Contrapisos'], ['revoques', 'Revoques']];
+const capasDeSub = sub => CAPAS_DEF.find(g => g.id === 'albanileria').capas.map(c => c[0]).filter(id => sub === (NOM_CTP[id] ? 'contrapisos' : NOM_REV[id] ? 'revoques' : 'mamposteria'));
 const CAPA_GRUPO = {}; const CAPA_DEF = {};
 for (const g of CAPAS_DEF) for (const [id, nombre, tex, color] of g.capas) { CAPA_GRUPO[id] = g.id; CAPA_DEF[id] = { id, nombre, tex: tex || null, color: color || (tex ? css('--i-' + id) || '#888888' : null) }; }
 const capaEstado = {};
@@ -987,7 +996,7 @@ function pintar() {
   }
   pintarSan();
   pintarMuros();
-  pintarContrapisos();
+  pintarPanos();
   if (window.__foco) window.__foco();
   if (window.__agarres) window.__agarres();
   pintarLeyenda();
@@ -1167,8 +1176,8 @@ const cuentaEl = e => !!tiposOn[e.t] && !ocultos.has(e.id) && visibleNivel(e.l) 
 const cuentaMuro = m => albOn.muros && !ocultos.has('muro:' + m.id) && capaOn(m.tipo) && visibleNivel(PISO_MURO[m.piso]) && fMuro(m) > 0;
 let _idSan = null;
 const idDeSan = s => (_idSan ||= new Map(Object.entries(SANP).map(([id, x]) => [x, id]))).get(s);
-const cuentaCtp = c => !ocultos.has('ctp:' + c.id) && capaOn(c.tipo) && visibleNivel(CTP.pisos[c.piso].nivel) && fSan(SANP['ctp:' + c.id]) > 0;
-const cuentaSan = s => s.k === 'ctp' ? cuentaCtp(s.o) : !ocultos.has(idDeSan(s)) && (s.k === 'tramo' ? sanOn[s.o.sis] : s.k === 'artefacto' ? sanOn.artefactos : true) && visibleNivel(s.nivel) && fSan(s) > 0;
+const cuentaPano = k => c => !ocultos.has(k + ':' + c.id) && capaOn(c.tipo) && visibleNivel(PANOS[k].d.pisos[c.piso].nivel) && fSan(SANP[k + ':' + c.id]) > 0;
+const cuentaSan = s => esPano(s) ? cuentaPano(s.k)(s.o) : !ocultos.has(idDeSan(s)) && (s.k === 'tramo' ? sanOn[s.o.sis] : s.k === 'artefacto' ? sanOn.artefactos : true) && visibleNivel(s.nivel) && fSan(s) > 0;
 function seCuenta(id) {
   if (porId[id]) return cuentaEl(porId[id]);
   if (id.startsWith('muro:')) { const m = muroPorId[id.slice(5)]; return !!m && cuentaMuro(m); }
@@ -1224,11 +1233,11 @@ function fichaVarios() {
   const med = [];
   if (est.length) med.push(['Hormigón', fmt(vol, 3) + ' m³'], ['Acero est.', fmt(ac, 0) + ' kg']);
   if (mur.length) med.push(['Muros', fmt(sup, 2) + ' m²'], ['Ladrillos', fmt(lad, 0)]);
-  const ctp = ids.filter(id => SANP[id]?.k === 'ctp').map(id => SANP[id].o); if (ctp.length) med.push(['Contrapisos', fmt(ctp.reduce((a, c) => a + c.sup, 0), 2) + ' m²']);
+  for (const [k, n] of [['ctp', 'Contrapisos'], ['rev', 'Revoques']]) { const q = ids.filter(id => SANP[id]?.k === k).map(id => SANP[id].o); if (q.length) med.push([n, fmt(q.reduce((a, c) => a + c.sup, 0), 2) + ' m²']); }
   med.push(['Piezas', String(ids.length)]);
   const fila = id => {
     const e = porId[id], m = id.startsWith('muro:') && muroPorId[id.slice(5)];
-    const [nom, tipo, val, color] = e ? [e.n, NOM_TIPO[e.t] + ' · ' + NIV[nivIdx[e.l]].corto, fmt(e.vol, 3) + ' m³', 'var(--s-' + e.t + ')'] : m ? [m.nombre, TIPO_MURO[m.tipo] + ' · ' + NOM_PISO_MURO[m.piso], fmt(netoMuro(m).sup, 2) + ' m²', 'var(--a-' + m.tipo + ')'] : SANP[id]?.k === 'ctp' ? [SANP[id].o.nombre, NOM_CTP[SANP[id].o.tipo], fmt(SANP[id].o.sup, 2) + ' m²', colorCtp(SANP[id].o.tipo)] : [nombreDe(id), '', '', 'var(--fg2)'];
+    const [nom, tipo, val, color] = e ? [e.n, NOM_TIPO[e.t] + ' · ' + NIV[nivIdx[e.l]].corto, fmt(e.vol, 3) + ' m³', 'var(--s-' + e.t + ')'] : m ? [m.nombre, TIPO_MURO[m.tipo] + ' · ' + NOM_PISO_MURO[m.piso], fmt(netoMuro(m).sup, 2) + ' m²', 'var(--a-' + m.tipo + ')'] : esPano(SANP[id]) ? [SANP[id].o.nombre, NOM_PANO[SANP[id].o.tipo], fmt(SANP[id].o.sup, 2) + ' m²', colorCtp(SANP[id].o.tipo)] : [nombreDe(id), '', '', 'var(--fg2)'];
     return `<tr><td><span class="sw" style="display:inline-block;vertical-align:-1px;margin-right:6px;background:${color}"></span>${esc(nom)}</td><td class="sec">${esc(tipo)}</td><td class="r num">${val}</td><td style="width:26px"><button type="button" class="ojo" data-sacar-sel="${esc(id)}" title="Sacar de la selección" aria-label="Sacar ${esc(nom)} de la selección">✕</button></td></tr>`;
   };
   return `<div class="ficha">
@@ -1587,26 +1596,36 @@ for (const c of CTP.panos) {
   escena.add(mesh); sanMallas.push(mesh); CTPS.push(mesh);
   SANP[id] = { k: 'ctp', o: c, m: mesh, ppal: mesh, nivel: CTP.pisos[c.piso].nivel, centro: new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3()) };
 }
-function pintarContrapisos() {
+// Revoques: una lámina de 3 cm centrada en la línea del plano; en rojo, lo que hoy no tiene muro detrás
+const matSinMuro = new THREE.MeshLambertMaterial({ color: 0xd92d20, transparent: true });
+for (const c of REV.panos) {
+  const caja = (t, e) => { const [x0, y0, x1, y1] = t.p, l = Math.hypot(x1 - x0, y1 - y0); return new THREE.BoxGeometry(l, t.z1 - t.z0, e).rotateY(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2 - OX, (t.z0 + t.z1) / 2, -((y0 + y1) / 2 - OY)); };
+  const geo = merge(c.tramos.map(t => caja(t, 0.03))), mesh = new THREE.Mesh(geo, matCtp[c.tipo] ||= new THREE.MeshLambertMaterial({ transparent: true })), id = 'rev:' + c.id; mesh.userData.id = id;
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), bordeMuro));
+  const sin = c.tramos.filter(t => t.sin); if (sin.length) mesh.add(new THREE.Mesh(merge(sin.map(t => caja(t, 0.05))), matSinMuro));
+  escena.add(mesh); sanMallas.push(mesh); CTPS.push(mesh);
+  SANP[id] = { k: 'rev', o: c, m: mesh, ppal: mesh, nivel: REV.pisos[c.piso].nivel, centro: new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3()) };
+}
+function pintarPanos() {
   const inst = modo === 'instalacion';
   for (const mesh of CTPS) {
     const s = SANP[mesh.userData.id]; if (!s) continue;
     mesh.visible = capaOn(s.o.tipo) && visibleNivel(s.nivel) && !ocultos.has(mesh.userData.id);
-    const mat = mesh.material = matCtp[s.o.tipo]; vestir(mat, s.o.tipo, false); mat.color.multiplyScalar(0.75); mat.opacity = inst ? 0.12 : 1; mat.depthWrite = !inst;
-    mesh.children[0].visible = !inst;
+    const mat = mesh.material = matCtp[s.o.tipo]; vestir(mat, s.o.tipo, false); mat.color.multiplyScalar(s.k === 'ctp' ? 0.75 : 1.15); mat.opacity = inst ? 0.12 : 1; mat.depthWrite = !inst;
+    for (const h of mesh.children) h.visible = !inst;
   }
 }
-// Subrubro Contrapisos de la pestaña Albañilería: m² por piso y tipo, y la lista de paños
-function htmlContrapisos() {
-  if (!CTP.panos.length) return '';
-  const L = CTP.panos.filter(cuentaCtp).map(c => ({ ...c, sup: c.sup * fSan(SANP['ctp:' + c.id]) })), sw = t => `<span class="sw" style="display:inline-block;vertical-align:-1px;margin-right:6px;background:${colorCtp(t)}" title="${NOM_CTP[t]}"></span>`;
-  const suma = (p, t) => L.filter(c => (!p || c.piso === p) && (!t || c.tipo === t)).reduce((a, c) => a + c.sup, 0), celda = v => `<td class="r num">${v ? fmt(v, 1) : '–'}</td>`, T = TIPOS_CTP.map(t => t[0]);
-  return `<section id="secContrapisos"><h2>Contrapisos <small>m² · ${esc(archivoDe('ctp') || 'CAD de contrapisos')}${marcaVisible()}</small></h2>
-    <div class="tabla-wrap"><table><thead><tr><th>Piso</th>${T.map(t => `<th class="r">${sw(t)}</th>`).join('')}<th class="r">Total</th></tr></thead><tbody>${Object.entries(CTP.pisos).filter(([p]) => suma(p)).map(([p, o]) => `<tr class="clic" data-nivm="${o.nivel}"><td>${esc(o.nombre)}</td>${T.map(t => celda(suma(p, t))).join('')}${celda(suma(p))}</tr>`).join('')}</tbody>
+// Subrubros Contrapisos y Revoques de la pestaña Albañilería: m² por piso y tipo, y la lista de paños
+function htmlPanos(k, titulo, TIPOS_P, nota) {
+  const D = PANOS[k].d; if (!D.panos.length) return '';
+  const L = D.panos.filter(cuentaPano(k)).map(c => ({ ...c, sup: c.sup * fSan(SANP[k + ':' + c.id]) })), sw = t => `<span class="sw" style="display:inline-block;vertical-align:-1px;margin-right:6px;background:${colorCtp(t)}" title="${NOM_PANO[t]}"></span>`;
+  const suma = (p, t) => L.filter(c => (!p || c.piso === p) && (!t || c.tipo === t)).reduce((a, c) => a + c.sup, 0), celda = v => `<td class="r num">${v ? fmt(v, 1) : '–'}</td>`, T = TIPOS_P.map(t => t[0]);
+  return `<section><h2>${titulo} <small>m² · ${esc(archivoDe(k) || 'CAD')}${marcaVisible()}</small></h2>
+    <div class="tabla-wrap"><table><thead><tr><th>Piso</th>${T.map(t => `<th class="r">${sw(t)}</th>`).join('')}<th class="r">Total</th></tr></thead><tbody>${Object.entries(D.pisos).filter(([p]) => suma(p)).map(([p, o]) => `<tr class="clic" data-nivm="${o.nivel}"><td>${esc(o.nombre)}</td>${T.map(t => celda(suma(p, t))).join('')}${celda(suma(p))}</tr>`).join('')}</tbody>
       <tfoot><tr><td>Total</td>${T.map(t => celda(suma(null, t))).join('')}${celda(suma())}</tr></tfoot></table></div>
-    <div class="leyenda-graf" style="margin-top:8px">${T.map(t => `<span>${sw(t)}${NOM_CTP[t]}</span>`).join('')}</div>
-    <p class="nota">Superficie de cada paño dibujado en el plano. Espesor a definir según cada caso: todavía no se calculan m³.${(CTP.avisos || []).map(a => ' ' + esc(a)).join('')}</p>
-    <div class="tabla-wrap" style="max-height:260px"><table><thead><tr><th>Paño</th><th>Tipo</th><th class="r">m²</th></tr></thead><tbody>${L.map(c => `<tr class="clic${'ctp:' + c.id === seleccion ? ' sel' : ''}" data-ctp="${c.id}"><td>${sw(c.tipo)}${esc(c.nombre)}</td><td>${NOM_CTP[c.tipo]}</td><td class="r num">${fmt(c.sup, 2)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <div class="leyenda-graf" style="margin-top:8px">${T.map(t => `<span>${sw(t)}${NOM_PANO[t]}</span>`).join('')}</div>
+    ${nota(L, suma)}
+    <div class="tabla-wrap" style="max-height:260px"><table><thead><tr><th>Paño</th><th>Tipo</th><th class="r">m²</th></tr></thead><tbody>${L.map(c => `<tr class="clic${k + ':' + c.id === seleccion ? ' sel' : ''}" data-pano="${k}:${c.id}"><td>${sw(c.tipo)}${esc(c.nombre)}</td><td>${NOM_PANO[c.tipo]}${c.sin > 0.3 ? ` <span style="color:var(--crit)" title="m² sin muro ni columna detrás">· ${fmt(c.sin, 1)} sin muro</span>` : ''}</td><td class="r num">${fmt(c.sup, 2)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 const ladrillosDe = m => m.sup * (ladrillos[m.tipo] || 0);
 let despAlb = leer('despAlb', 5);
@@ -1625,18 +1644,19 @@ function pintarMuros() {
 let subAlb = leer('subAlb', 'mamposteria'), selAlb = null;
 function refrescarAlbanileria() {
   // al elegir una pieza se muestra su subrubro
-  const k = seleccion && SANP[seleccion]?.k; if (seleccion !== selAlb) { selAlb = seleccion; if (k === 'muro') subAlb = 'mamposteria'; else if (k === 'ctp') subAlb = 'contrapisos'; }
-  const tot = { mamposteria: ALB.muros.filter(cuentaMuro).map(enCorteMuro).reduce((a, m) => a + m.sup, 0), contrapisos: CTP.panos.filter(cuentaCtp).reduce((a, c) => a + c.sup * fSan(SANP['ctp:' + c.id]), 0) };
+  const k = seleccion && SANP[seleccion]?.k; if (seleccion !== selAlb) { selAlb = seleccion; if (k === 'muro') subAlb = 'mamposteria'; else if (PANOS[k]) subAlb = PANOS[k].rubro; }
+  const tot = { mamposteria: ALB.muros.filter(cuentaMuro).map(enCorteMuro).reduce((a, m) => a + m.sup, 0), ...Object.fromEntries(Object.entries(PANOS).map(([k, x]) => [x.rubro, x.d.panos.length ? x.d.panos.filter(cuentaPano(k)).reduce((a, c) => a + c.sup * fSan(SANP[k + ':' + c.id]), 0) : null])) };
   const p = $('#p-albanileria');
-  p.innerHTML = `<div class="subrubros" role="group" aria-label="Subrubros de Albañilería">${SUBRUBROS.map(([id, n]) => `<button type="button" data-subalb="${id}" aria-pressed="${id === subAlb}">${n}<span>${fmt(tot[id], 0)} m²</span></button>`).join('')}</div><div id="albCuerpo"></div>`;
+  p.innerHTML = `<div class="subrubros" role="group" aria-label="Subrubros de Albañilería">${SUBRUBROS.map(([id, n]) => `<button type="button" data-subalb="${id}" aria-pressed="${id === subAlb}">${n}<span>${tot[id] == null ? '–' : fmt(tot[id], 0) + ' m²'}</span></button>`).join('')}</div><div id="albCuerpo"></div>`;
   p.querySelectorAll('[data-subalb]').forEach(b => b.onclick = () => { subAlb = b.dataset.subalb; guardar('subAlb', subAlb); refrescarAlbanileria(); });
-  if (subAlb === 'contrapisos') refrescarContrapisos(); else refrescarMamposteria();
+  if (subAlb === 'revoques') refrescarPanos('rev', 'Revoques', TIPOS_REV, (L, suma) => { const sin = L.reduce((a, c) => a + c.sin, 0), est = L.reduce((a, c) => a + (c.est || 0), 0); return `<p class="nota">Largo dibujado × alto de la mampostería que tiene detrás. Donde la línea cruza una puerta se cuenta solo el dintel; donde está cortada, el revoque del dintel no está incluido.${PROY.id === 'argerich' ? ' En las aberturas del contrafrente se cuenta solo la viga invertida, hasta su tope: el resto es carpintería. La medianera no se revoca en planta baja, 1° y 2° piso, porque hay vecinos.' : ''}${est > 0.5 ? ` ${fmt(est, 0)} m² van sobre estructura que todavía no está cargada en el modelo.` : ''}</p>${sin > 0.5 ? `<div class="comparar"><span class="dif">${fmt(sin, 0)} m² no tienen muro ni columna detrás en los planos de hoy (en rojo en el modelo): revisar el plano de revoques.</span></div>` : ''}`; });
+  else if (subAlb === 'contrapisos') refrescarPanos('ctp', 'Contrapisos', TIPOS_CTP, () => `<p class="nota">Superficie de cada paño dibujado en el plano. Espesor a definir según cada caso: todavía no se calculan m³.${(CTP.avisos || []).map(a => ' ' + esc(a)).join('')}</p>`); else refrescarMamposteria();
 }
-function refrescarContrapisos() {
+function refrescarPanos(k, titulo, TIPOS_P, nota) {
   const p = $('#albCuerpo');
-  p.innerHTML = (k => k === 'ctp' ? '<section><h2>Elemento</h2>' + fichaSan(seleccion).replace('id="cerrarFicha"', 'data-cerrar') + '</section>' : '')(seleccion && SANP[seleccion]?.k) + (htmlContrapisos() || '<section><h2>Contrapisos</h2><p class="nota">Este proyecto todavía no tiene contrapisos cargados.</p></section>');
+  p.innerHTML = (q => q === k ? '<section><h2>Elemento</h2>' + fichaSan(seleccion).replace('id="cerrarFicha"', 'data-cerrar') + '</section>' : '')(seleccion && SANP[seleccion]?.k) + (htmlPanos(k, titulo, TIPOS_P, nota) || `<section><h2>${titulo}</h2><p class="nota">Este proyecto todavía no tiene ${titulo.toLowerCase()} cargados.</p></section>`);
   p.querySelector('[data-cerrar]')?.addEventListener('click', () => elegir(null));
-  p.querySelectorAll('tr[data-ctp]').forEach(tr => tr.onclick = () => elegir('ctp:' + tr.dataset.ctp, true));
+  p.querySelectorAll('tr[data-pano]').forEach(tr => tr.onclick = () => elegir(tr.dataset.pano, true));
   p.querySelectorAll('tr[data-nivm]').forEach(tr => tr.onclick = () => elegirNivel(tr.dataset.nivm));
 }
 function refrescarMamposteria() {
@@ -2095,7 +2115,7 @@ function aplicarFoco() {
     if (MUROS.includes(mesh)) mesh.userData.base = mM(SANP[mesh.userData.id].o.tipo);
     let b = mesh.userData.base;
     const idObra = mesh.userData.id;
-    if (modo === 'avance' && (idObra.startsWith('muro:') || idObra.startsWith('san:') || idObra.startsWith('art:') || idObra.startsWith('ctp:')) && !hecho(idObra)) b = pendiente(b);
+    if (modo === 'avance' && (idObra.startsWith('muro:') || idObra.startsWith('san:') || idObra.startsWith('art:') || idObra.startsWith('ctp:') || idObra.startsWith('rev:')) && !hecho(idObra)) b = pendiente(b);
     mesh.material = !hay ? b : estaElegido(mesh.userData.id) ? resaltado(b) : tenue(b);
     const borde = mesh.children.find(c => c.isLineSegments);
     if (borde) { borde.userData.base ||= borde.material; borde.material = hay && estaElegido(mesh.userData.id) ? matBordeSel : borde.userData.base; borde.visible = !hay || mesh.userData.id === seleccion || modo !== 'instalacion'; }
@@ -2501,7 +2521,7 @@ const estadoMuro = m => ({ cajas: m.cajas.map(r => r.slice()), z0: m.z0, z1: m.z
 const mismoEstado = (a, b) => JSON.stringify(a.eje) === JSON.stringify(b.eje) && a.z0 === b.z0 && a.z1 === b.z1 && a.cajas.length === b.cajas.length && a.cajas.every((r, i) => r.every((v, j) => Math.abs(v - b.cajas[i][j]) < 1e-5));
 function ponerEstadoMuro(m, s) { m.cajas = s.cajas.map(r => r.slice()); if (s.eje) m.eje = { a: s.eje.a.slice(), b: s.eje.b.slice() }; m.z1 = s.z1; if (s.z0 != null) m.z0 = s.z0; recalcularMuro(m); rehacerMuro(m); guardarEdicion(m); ponerFlechas(); }
 function nombreDe(id) {
-  const s = SANP[id]; if (s) return s.k === 'muro' || s.k === 'ctp' ? s.o.nombre : s.k === 'tramo' ? `Ø${Math.round(s.o.d * 1000)} ${SAN.sistemas[s.o.sis]}` : s.k === 'artefacto' ? NOM_ART[s.o.tipo] : id;
+  const s = SANP[id]; if (s) return s.k === 'muro' || esPano(s) ? s.o.nombre : s.k === 'tramo' ? `Ø${Math.round(s.o.d * 1000)} ${SAN.sistemas[s.o.sis]}` : s.k === 'artefacto' ? NOM_ART[s.o.tipo] : id;
   return porId[id] ? porId[id].n : id;
 }
 // Saca un elemento del modelo y devuelve la función que lo repone
@@ -2997,7 +3017,7 @@ function pintarSan() {
     else if (s.k === 'union') on = sanOn[s.o.sis];
     else if (s.k === 'pieza') on = true;
     else if (s.k === 'artefacto') on = sanOn.artefactos;
-    else if (s.k === 'muro' || s.k === 'ctp') continue;
+    else if (s.k === 'muro' || esPano(s)) continue;
     else on = s.k === 'cruce' ? sanOn.cruces : sanOn.pases;
     let nivel = s.nivel;
     if (s.k === 'union') { const pis = SAN.pisos.slice().reverse().find(p => s.o.p[2] >= p.z - 0.6); nivel = pis ? PISO_NIVEL[pis.id] : 'base'; }
@@ -3012,7 +3032,7 @@ function tipSan(id) {
   if (s.k === 'union') { const u = s.o; return `<b>${NOM_PIEZA[u.tipo]} Ø${Math.round(u.d * 1000)}${u.tipo === 'ramal' ? ' × Ø' + Math.round(u.dr * 1000) : ''}</b>${esc(SAN.sistemas[u.sis])}`; }
   if (s.k === 'pieza') return `<b>${NOM_PIEZA[s.o.tipo]}</b>${esc(NOM_PISO[s.o.piso])}`;
   if (s.k === 'muro') { const m = s.o; return `<b>${m.nombre}</b>${m.dintel ? 'Dintel · ' : ''}${TIPO_MURO[m.tipo]} · ${NOM_PISO_MURO[m.piso]} · ${fmt(m.largo, 2)} × ${fmt(m.alto, 2)} m · <span class="num">${fmt(m.sup, 2)} m²</span>`; }
-  if (s.k === 'ctp') { const c = s.o; return `<b>${esc(c.nombre)}</b>Contrapiso · ${NOM_CTP[c.tipo]} · ${esc(CTP.pisos[c.piso].nombre)} · <span class="num">${fmt(c.sup, 2)} m²</span>`; }
+  if (esPano(s)) { const c = s.o; return `<b>${esc(c.nombre)}</b>${PANOS[s.k].uno} · ${NOM_PANO[c.tipo]} · ${esc(PANOS[s.k].d.pisos[c.piso].nombre)} · <span class="num">${fmt(c.sup, 2)} m²</span>`; }
   if (s.k === 'artefacto') { const a = s.o; return `<b>${NOM_ART[a.tipo]}</b>${esc(NOM_PISO[a.piso])}${a.sinDescarga ? ' · sin descarga ubicada' : ` · descarga Ø${Math.round(a.d * 1000)} a ${esc(SAN.sistemas[a.sis])}`}`; }
   if (s.k === 'pase') { const q = s.o; return `<b>Falta pase Ø${Math.round(q.d * 1000)}</b>no está en la lámina del ingeniero · ${esc(NOM_ORIGEN[q.origen] || q.origen)}`; }
   const k = s.o; return `<b>Cruce con ${esc(k.viga)}</b>${esc(SAN.sistemas[k.sis])} Ø${Math.round(k.d * 1000)} · viga de ${fmt(k.alto * 100, 0)} cm de alto`;
@@ -3038,9 +3058,11 @@ function fichaSan(id) {
     { const n = netoMuro(m); if (n.desc > 0.005) { med.push(['Sup. bruta', fmt(m.sup, 2) + ' m²']);
       extraMuro = `<div class="comparar"><span>Descuenta <b>${fmt(n.desc, 2)} m²</b> que ocupa${n.est.length + n.mur.length > 1 ? 'n' : ''} ${[...n.est, ...n.mur].map(x => `${esc(x.con)} (${fmt(x.sup, 2)})`).join(', ')}: ahí no hay mampostería${n.mur.length ? ' o ya se cuenta en el otro muro' : ''}.</span></div>`; } }
     extra = extraMuro + `<div class="comparar"><span>${enEdicion === 'muro:' + m.id ? '<b>Editando:</b> arrastrá las flechas de las puntas (largo), la de arriba o la de abajo (altura y arranque) o las de los costados (corren el muro sin cambiar su espesor); o agarrá el muro para moverlo; se engancha con columnas, vigas, losas y otros muros. Shift: mover en una sola dirección. Alt: sin enganche. Esc: terminar. Ctrl+Z deshace.' : 'Doble clic sobre el muro para editar su largo y su altura.'}</span>${m.sinLosa ? `<span>Sin losa arriba: se tomó una altura de ${fmt(m.alto, 2)} m (muro de azotea).</span>` : ''}${m.nuevo ? `<span class="dif">Muro agregado en el tablero (no está en el CAD).</span>` : ''}${editado(m) && !m.nuevo ? `<span class="dif">Modificado (original: ${fmt(largoOriginal(m), 2)} m de largo × ${fmt(m.z1Orig - m.z0, 2)} m de alto).</span><button type="button" class="btn" data-restablecer-muro="${m.id}" style="justify-self:start;margin-top:4px">Volver al original</button>` : ''}</div>`;
-  } else if (s.k === 'ctp') {
-    const c = s.o; titulo = c.nombre; sub = `Contrapiso · ${NOM_CTP[c.tipo]} · ${CTP.pisos[c.piso].nombre}`; color = colorCtp(c.tipo);
-    med = [['Superficie', fmt(c.sup, 2) + ' m²'], ['Espesor', 'a definir']];
+  } else if (esPano(s)) {
+    const c = s.o; titulo = c.nombre; sub = `${PANOS[s.k].uno} · ${NOM_PANO[c.tipo]} · ${PANOS[s.k].d.pisos[c.piso].nombre}`; color = colorCtp(c.tipo);
+    med = s.k === 'ctp' ? [['Superficie', fmt(c.sup, 2) + ' m²'], ['Espesor', 'a definir']] : [['Superficie', fmt(c.sup, 2) + ' m²'], ['Largo', fmt(c.largo, 2) + ' m'], ['Alto', [...new Set(c.tramos.map(t => t.z1 - t.z0))].sort((a, b) => a - b).filter((h, i, A) => !i || i === A.length - 1).map(h => fmt(h, 2)).filter((h, i, A) => A.indexOf(h) === i).join(' a ') + ' m']];
+    if (s.k === 'rev' && c.sin > 0.3) extra = `<div class="comparar"><span class="dif">${fmt(c.sin, 2)} m² sin muro ni columna detrás en los planos de hoy (en rojo en el modelo).</span></div>`;
+    if (s.k === 'rev' && c.est > 0.3) extra = (extra || '') + `<p class="nota">${fmt(c.est, 2)} m² van sobre estructura que todavía no está cargada en el modelo.</p>`;
   } else if (s.k === 'artefacto') {
     const a = s.o; titulo = NOM_ART[a.tipo]; sub = NOM_PISO[a.piso]; color = 'var(--fg2)';
     med = [['Descarga', a.sinDescarga ? 'no ubicada' : `Ø${Math.round(a.d * 1000)}`], ['Va a', a.sinDescarga ? '—' : SAN.sistemas[a.sis]], ['Nivel de piso', fmt(a.z) + ' m']];
@@ -3056,7 +3078,7 @@ function fichaSan(id) {
   }
   return `<div class="ficha"><div class="ficha-cab"><span class="sw" style="width:14px;height:14px;background:${color}"></span>
     <div><h3>${esc(titulo)}</h3><div class="tipo">${esc(sub)}</div></div><button class="cerrar" type="button" id="cerrarFicha">Cerrar ✕</button></div>
-    <div class="medidas">${med.map(([k, v]) => `<div><span>${k}</span><b style="font-family:var(--f-body);font-size:13.5px">${v && v.html ? v.html : esc(v)}</b></div>`).join('')}</div>${['muro', 'tramo', 'artefacto', 'ctp'].includes(s.k) ? `<div>${casillaHecho(id)}</div>` : ''}${extra}</div>`;
+    <div class="medidas">${med.map(([k, v]) => `<div><span>${k}</span><b style="font-family:var(--f-body);font-size:13.5px">${v && v.html ? v.html : esc(v)}</b></div>`).join('')}</div>${['muro', 'tramo', 'artefacto', 'ctp', 'rev'].includes(s.k) ? `<div>${casillaHecho(id)}</div>` : ''}${extra}</div>`;
 }
 // Chips de la instalación en la barra de tipos
 {
@@ -3155,7 +3177,7 @@ function armarCapas() {
     for (const [id] of g.capas) {
       const sub = g.id === 'albanileria' && SUBRUBROS.find(([k]) => capasDeSub(k)[0] === id);
       if (sub) h += `${sub[0] !== SUBRUBROS[0][0] ? '</div>' : ''}<div><div class="capa-sub"><label><input type="checkbox" data-sub="${sub[0]}"> ${sub[1]}</label></div>`;
-      const c = capaEstado[id], conTex = (g.id !== 'sanitaria' || id === 'artefactos') && !NOM_CTP[id];
+      const c = capaEstado[id], conTex = (g.id !== 'sanitaria' || id === 'artefactos') && !NOM_PANO[id];
       h += `<div class="capa"><label><input type="checkbox" data-capa="${id}"${c.on ? ' checked' : ''}> <span>${CAPA_DEF[id].nombre}</span></label>` +
         (c.color ? `<button type="button" class="muestra" data-ed="${id}" style="${muestraCSS(id)}" aria-label="Cambiar color o textura de ${CAPA_DEF[id].nombre}" aria-expanded="false"></button>` : '') + `</div>`;
       if (c.color) h += `<div class="capa-editor" id="ed-${id}" hidden>
@@ -3198,12 +3220,12 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-re
 // ---------- Elementos y avance de obra por rubro ----------
 // Cada elemento (estructura, muro, caño o artefacto) se tilda como hecho. El avance de cada rubro se mide en su
 // unidad: estructura en m³ de hormigón, albañilería en m² de muro y sanitaria en metros de caño.
-const RUBROS = [['estructura', 'Estructura H°A', 'm³'], ['albanileria', 'Mampostería', 'm²', 'Albañilería'], ['contrapisos', 'Contrapisos', 'm²', 'Albañilería'], ['sanitaria', 'Instalación sanitaria', 'm']];
+const RUBROS = [['estructura', 'Estructura H°A', 'm³'], ['albanileria', 'Mampostería', 'm²', 'Albañilería'], ['contrapisos', 'Contrapisos', 'm²', 'Albañilería'], ['revoques', 'Revoques', 'm²', 'Albañilería'], ['sanitaria', 'Instalación sanitaria', 'm']];
 function itemsObra() {
   const it = [];
   for (const e of EL) it.push({ id: e.id, rubro: 'estructura', nivel: e.l, nombre: e.n, tipo: NOM_TIPO[e.t], det: e.s || '', cant: e.vol, un: 'm³', color: `var(--s-${e.t})` });
   for (const m of ALB.muros) it.push({ id: 'muro:' + m.id, rubro: 'albanileria', nivel: PISO_MURO[m.piso], nombre: m.nombre, tipo: TIPO_MURO[m.tipo].replace('Ladrillo ', ''), det: m.dintel ? `dintel de puerta de ${fmt(m.vano, 2)} m · ${fmt(m.alto, 2)} m de alto` : `${fmt(m.largo, 2)} × ${fmt(m.alto, 2)} m`, cant: netoMuro(m).sup, un: 'm²', color: `var(--a-${m.tipo})` });
-  for (const c of CTP.panos) it.push({ id: 'ctp:' + c.id, rubro: 'contrapisos', nivel: CTP.pisos[c.piso].nivel, nombre: c.nombre, tipo: NOM_CTP[c.tipo], det: '', cant: c.sup, un: 'm²', color: colorCtp(c.tipo) });
+  for (const [k, x] of Object.entries(PANOS)) for (const c of x.d.panos) it.push({ id: k + ':' + c.id, rubro: x.rubro, nivel: x.d.pisos[c.piso].nivel, nombre: c.nombre, tipo: NOM_PANO[c.tipo], det: '', cant: c.sup, un: 'm²', color: colorCtp(c.tipo) });
   for (const [id, s] of Object.entries(SANP)) {
     if (s.k === 'tramo') { const t = s.o; it.push({ id, rubro: 'sanitaria', nivel: s.nivel, nombre: `Ø${Math.round(t.d * 1000)} ${SAN.sistemas[t.sis]}`, tipo: NOM_MODO[t.modo], det: t.num ? `${PREF_BAJADA[t.sis]} ${t.num}` : '', cant: t.largo, un: 'm', color: `var(--i-${t.sis})` }); }
     else if (s.k === 'artefacto') it.push({ id, rubro: 'sanitaria', nivel: s.nivel, nombre: NOM_ART[s.o.tipo], tipo: 'Artefacto', det: '', cant: 0, un: 'u', color: 'var(--fg2)' });
@@ -3255,7 +3277,7 @@ function ponerOcultos(ids, ocultar) {
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-ojo]'); if (!b) return; ev.stopPropagation(); ev.preventDefault(); ponerOcultos([b.dataset.ojo], !ocultos.has(b.dataset.ojo)); });
 // Tilde de "hecho" en cualquier ficha o lista
 document.addEventListener('change', ev => { const c = ev.target.closest('[data-hecho]'); if (c) marcarHecho([c.dataset.hecho], c.checked); });
-const casillaHecho = id => `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="hecho"><input type="checkbox" data-hecho="${id}"${hecho(id) ? ' checked' : ''}> Hecho</label>${hechoMeta[id] ? `<span class="nota" style="margin:0">${hechoMeta[id].h ? 'Marcado' : 'Desmarcado'} el ${new Date(hechoMeta[id].f).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} · ${esc(hechoMeta[id].por || '')}</span>` : ''}<button type="button" class="btn" data-ojo="${id}" title="Apagarlo en el modelo: deja de verse y de sumar en los cómputos">Ocultar</button>${id.startsWith("ctp:") ? "" : `<button type="button" class="btn" data-eliminar="${id}" title="Tecla Supr · Ctrl+Z deshace">Eliminar</button>`}</div>`;
+const casillaHecho = id => `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="hecho"><input type="checkbox" data-hecho="${id}"${hecho(id) ? ' checked' : ''}> Hecho</label>${hechoMeta[id] ? `<span class="nota" style="margin:0">${hechoMeta[id].h ? 'Marcado' : 'Desmarcado'} el ${new Date(hechoMeta[id].f).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} · ${esc(hechoMeta[id].por || '')}</span>` : ''}<button type="button" class="btn" data-ojo="${id}" title="Apagarlo en el modelo: deja de verse y de sumar en los cómputos">Ocultar</button>${/^(ctp|rev):/.test(id) ? "" : `<button type="button" class="btn" data-eliminar="${id}" title="Tecla Supr · Ctrl+Z deshace">Eliminar</button>`}</div>`;
 
 // Pestaña Elementos: rubro > nivel > elementos
 let filtroTexto = '', soloPendientes = false;
@@ -3390,7 +3412,7 @@ function rangoTramo(t, eje) {
   return t._r[eje];
 }
 function rangoCtp(s, eje) { const b = s._b ||= new THREE.Box3().setFromObject(s.m); return [b.min[eje], b.max[eje]]; }
-const fSan = s => !cortes.length ? 1 : s.k === 'ctp' ? ejesCorte().reduce((f, eje) => f * fracEje(eje, ...rangoCtp(s, eje)), 1) : s.k === 'tramo' ? ejesCorte().reduce((f, eje) => f * fracEje(eje, ...rangoTramo(s.o, eje)), 1) : s.centro ? (delLado(s.centro) ? 1 : 0) : 1;
+const fSan = s => !cortes.length ? 1 : esPano(s) ? ejesCorte().reduce((f, eje) => f * fracEje(eje, ...rangoCtp(s, eje)), 1) : s.k === 'tramo' ? ejesCorte().reduce((f, eje) => f * fracEje(eje, ...rangoTramo(s.o, eje)), 1) : s.centro ? (delLado(s.centro) ? 1 : 0) : 1;
 // Volumen real del lado visible: se recorta la malla contra el plano y se integra (w - h)·nw sobre lo que queda del
 // lado de abajo del eje (teorema de la divergencia con el campo (0, 0, w - h): la tapa del corte no suma). Así una
 // base con la zapata abajo y el fuste angosto arriba cuenta lo que de verdad queda, no una proporción de su altura.
