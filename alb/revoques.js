@@ -45,9 +45,12 @@ function invertida(x, y, z) {
 // cara interior de esa viga (el filo dibujado cae adentro del hormigón y la lámina no se vería)
 const cara = (x, y, z) => { for (let q = x - 0.2; q < x; q += 0.005) if (invertida(q, y, z) != null) return q; return x; };
 // Medianera del 3°: mientras no esté dibujada en la planta de 1° a 3°, se toma la del 4°, que coincide (pedido del 22/12/2026)
-const medianera = y0 => d.entities.filter(e => /POLYLINE/.test(e.type) && (e.layer || '').startsWith('1.4') && e.vertices[0].y >= y0 && e.vertices[0].y < y0 + 15);
+const medianera = y0 => d.entities.filter(e => /POLYLINE/.test(e.type) && (e.layer || '').startsWith('1.4') && e.vertices.every(q => q.y - y0 + 25.589 > 27 && q.y - y0 + 25.589 < 39));
 if (!medianera(90).length) d.entities.push(...medianera(75).map(e => ({ ...e, vertices: e.vertices.map(q => ({ ...q, y: q.y + 15 })) })));
 const paños = [], usados = new Set();
+// El 5° va fijo a 2,60 m y pasa el nivel donde arranca la sala de máquinas: ahí el revoque ya está contado en el 5°, así que
+// el de la sala empieza recién donde termina el del 5° (igual que los muros, que descuentan ese cruce)
+const repetido = (x, y, h, z0) => { let m = z0; for (const p of paños) if (p.piso === 'P5') for (const t of p.tramos) { const [a, b, c, e] = t.p; if ((Math.abs(c - a) > Math.abs(e - b)) !== h || t.z0 > z0 || t.z1 <= m) continue; const l = Math.hypot(c - a, e - b); if (l < 0.005) continue; const s = ((x - a) * (c - a) + (y - b) * (e - b)) / l, q = Math.abs((x - a) * (e - b) - (y - b) * (c - a)) / l; if (s >= -0.005 && s <= l + 0.005 && q < 0.05) m = t.z1; } return m; };
 for (const B of BANDAS) for (const P of B.pisos) {
   const muros = alb.muros.filter(m => m.piso === P.id && !m.dintel && !m.sobreViga && !m.completa), L = [];
   const dinteles = alb.muros.filter(m => m.piso === P.id && m.dintel);
@@ -56,7 +59,7 @@ for (const B of BANDAS) for (const P of B.pisos) {
   const en = (c, x, y, h = 0.005) => x >= c[0] - h && x <= c[2] + h && y >= c[1] - h && y <= c[3] + h;
   for (const e of d.entities) {
     const tipo = /POLYLINE/.test(e.type) && TIPOS[(e.layer || '').slice(0, 3)]; if (!tipo || (tipo === 'revMedianera' && SIN_MEDIANERA.includes(P.id))) continue;
-    const v = e.vertices.map(q => [q.x - 41.511, q.y - B.y0 + 25.589]); if (!v.every(q => q[1] > 24 && q[1] < 39)) continue;
+    const v = e.vertices.map(q => [q.x - 41.511, q.y - B.y0 + 25.589]); if (!v.every(q => q[1] > 27 && q[1] < 39)) continue;   // por debajo de 27 están la tabla de m² y su leyenda
     if (e.shape) v.push(v[0].slice());
     const tramos = [];
     for (let i = 1; i < v.length; i++) {
@@ -75,6 +78,7 @@ for (const B of BANDAS) for (const P of B.pisos) {
         if (sin && Math.abs(x - CONTRAFRENTE) < 0.05 && Math.abs(u[0]) < 0.1) { const h = invertida(x, y, P.z); if (h == null) continue; sin = false; viga = true; z1 = h; }
         const est = sin && !!P.estructura; if (est) sin = false;
         if (z1 == null) { const f = Math.min(...pr.slice(-2).map(q => fondo(...q, P.z + 1.2))); z1 = P.fijo ? P.z + P.fijo : Math.min(f, P.hasta); }
+        if (P.id === 'SM') { z0 = repetido(x, y, Math.abs(u[0]) > Math.abs(u[1]), z0); if (z1 - z0 < 0.005) continue; }
         const t = tramos.at(-1), p0 = [a[0] + u[0] * k / n * l, a[1] + u[1] * k / n * l], p1 = [a[0] + u[0] * (k + 1) / n * l, a[1] + u[1] * (k + 1) / n * l];
         if (t && t.i === i && t.k === k - 1 && t.sin === sin && t.viga === viga && t.est === est && Math.abs(t.z1 - z1) < 0.005 && Math.abs(t.z0 - z0) < 0.005) { t.b = p1; t.k = k; } else tramos.push({ i, k, a: p0, b: p1, z0, z1, sin, viga, est });
       }
