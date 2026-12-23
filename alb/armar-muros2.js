@@ -123,6 +123,9 @@ for (const B of BANDAS) {
 // Nombres por piso, de adelante hacia el fondo
 const porPiso = {};
 for (const m of muros.sort((a, b) => a.piso.localeCompare(b.piso) || a.cajas[0][0] - b.cajas[0][0] || a.cajas[0][1] - b.cajas[0][1])) { porPiso[m.piso] = (porPiso[m.piso] || 0) + 1; m.id = `${m.piso}-${String(porPiso[m.piso]).padStart(2, '0')}`; m.nombre = 'M-' + m.id; }
+// Las muestras de la leyenda del plano (hueco 12 y hueco 8, por debajo de y = 27, afuera del edificio) no son muros. Se
+// sacan después de numerar, así los demás muros conservan su nombre y lo guardado sobre ellos (avance, ediciones).
+for (let i = muros.length - 1; i >= 0; i--) if (muros[i].cajas.every(r => r[3] < 27)) muros.splice(i, 1);
 fs.writeFileSync('albanileria.json', JSON.stringify({ muros, avisos }));
 const res = {}; muros.forEach(m => { const k = m.piso.padEnd(3) + ' ' + m.tipo; res[k] ||= [0, 0, 0]; res[k][0]++; res[k][1] += m.sup; res[k][2] += m.alto; });
 for (const k of Object.keys(res).sort()) console.log(k.padEnd(16), String(res[k][0]).padStart(3), 'muros', res[k][1].toFixed(1).padStart(7), 'm²', ' alto medio', (res[k][2] / res[k][0]).toFixed(2));

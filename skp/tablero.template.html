@@ -812,14 +812,46 @@ function canvasLadrillo() {
   }
   return c;
 }
+// Morteros (revoques y contrapisos): color de base, manchas suaves, grano de arena y, según el material, llana
+// (barridas largas), peine (rayado para pegar cerámico), salpicado (proyectado) o cascotes. Mosaico de 1 × 1 m.
+function canvasMortero({ base, semilla, manchas = 0.05, grano = 0, contraste = 0.2, llana = 0, peine = 0, salpicado = 0, piedras = 0, tamPiedra = [4, 12], tonos = [] }) {
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), r = azar(semilla);
+  g.fillStyle = base; g.fillRect(0, 0, N, N);
+  const repetir = (x, y, m, f) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) if (x + dx > -m && x + dx < N + m && y + dy > -m && y + dy < N + m) f(x + dx, y + dy); };
+  const claro = a => `rgba(255,253,246,${a})`, oscuro = a => `rgba(48,43,36,${a})`;
+  for (let i = 0; i < 110; i++) { const x = r() * N, y = r() * N, rad = 25 + r() * 60, tinta = r() < .5 ? oscuro : claro; repetir(x, y, rad, (px, py) => { const d = g.createRadialGradient(px, py, 0, px, py, rad); d.addColorStop(0, tinta(manchas * 2)); d.addColorStop(1, tinta(0)); g.fillStyle = d; g.beginPath(); g.arc(px, py, rad, 0, 7); g.fill(); }); }
+  for (let i = 0; i < llana; i++) { const x = r() * N, y = r() * N, rad = 60 + r() * 120, a0 = r() * 6.28, a1 = a0 + 0.5 + r() * 0.7; g.strokeStyle = r() < .5 ? oscuro(0.07) : claro(0.2); g.lineWidth = 1 + r() * 2.5; repetir(x, y, rad + 4, (px, py) => { g.beginPath(); g.arc(px, py, rad, a0, a1); g.stroke(); }); }
+  if (peine) for (let y = 0; y < N; y += N / peine) { const a = N / peine; g.fillStyle = oscuro(0.24); g.fillRect(0, y, N, a * 0.38); g.fillStyle = claro(0.16); g.fillRect(0, y + a * 0.38, N, a * 0.2); }
+  for (let i = 0; i < salpicado; i++) { const x = r() * N, y = r() * N, rad = 3 + r() * 8, a = 0.5 + r() * 0.5, an = r() * 3.14; repetir(x, y, rad + 4, (px, py) => { g.fillStyle = oscuro(0.2); g.beginPath(); g.ellipse(px + 1.5, py + 2, rad, rad * a, an, 0, 7); g.fill(); g.fillStyle = base; g.beginPath(); g.ellipse(px, py, rad, rad * a, an, 0, 7); g.fill(); g.fillStyle = claro(0.2); g.beginPath(); g.ellipse(px - rad * .2, py - rad * .2, rad * .55, rad * a * .5, an, 0, 7); g.fill(); }); }
+  for (let i = 0; i < piedras; i++) {
+    const x = r() * N, y = r() * N, rad = tamPiedra[0] + r() * (tamPiedra[1] - tamPiedra[0]), lados = 5 + (r() * 3 | 0), giro = r() * 6.28, radios = Array.from({ length: lados }, () => rad * (0.65 + r() * 0.35)), tono = tonos[r() * tonos.length | 0];
+    repetir(x, y, rad + 2, (px, py) => { g.beginPath(); radios.forEach((q, k) => { const an = giro + k * 6.283 / lados; g.lineTo(px + Math.cos(an) * q, py + Math.sin(an) * q); }); g.closePath(); g.fillStyle = tono; g.fill(); g.strokeStyle = oscuro(0.3); g.lineWidth = 1; g.stroke(); });
+  }
+  for (let i = 0; i < grano; i++) { g.fillStyle = r() < .55 ? oscuro(contraste * r()) : claro(contraste * 1.4 * r()); const t = 1 + r() * 1.4; g.fillRect(r() * (N - t), r() * (N - t), t, t); }
+  return c;
+}
+// Aspecto de cada material: "medio" es el color parejo que lo representa en los íconos chicos cuando se lo tiñe
+const CASCOTE = ['#8b8986', '#9c9a96', '#7d7b79', '#cac9c5', '#9d8981'];
+const MATERIALES = {
+  revInterior: { nombre: 'Fino a la cal', medio: '#f3eee3', base: '#f5f0e6', semilla: 21, manchas: 0.018, llana: 90, grano: 2500, contraste: 0.09 },
+  revHumedo: { nombre: 'Cementicio peinado', medio: '#99a1a4', base: '#a2abae', semilla: 22, manchas: 0.04, peine: 32, grano: 7000, contraste: 0.2 },
+  revExterior: { nombre: 'Fratasado exterior', medio: '#f6efdf', base: '#faf3e3', semilla: 23, manchas: 0.012, grano: 26000, contraste: 0.2 },
+  revMedianera: { nombre: 'Proyectado', medio: '#dcc7a0', base: '#e3cea7', semilla: 24, manchas: 0.02, salpicado: 1500, grano: 5000, contraste: 0.25 },
+  ctpInterior: { nombre: 'Contrapiso gris medio', medio: '#aeaeab', base: '#b3b3b0', semilla: 31, manchas: 0.04, piedras: 230, tamPiedra: [4, 11], tonos: CASCOTE, grano: 9000, contraste: 0.25 },
+  ctpHumedo: { nombre: 'Contrapiso gris oscuro', medio: '#74797b', base: '#787d7f', semilla: 32, manchas: 0.04, piedras: 260, tamPiedra: [2, 6], tonos: ['#5a5f61', '#9fa3a3', '#686866', '#858786'], grano: 9000, contraste: 0.25 },
+  ctpInaccesible: { nombre: 'Contrapiso de cascote grueso', medio: '#939290', base: '#969593', semilla: 33, manchas: 0.04, piedras: 230, tamPiedra: [7, 19], tonos: ['#7c7a77', '#8a8885', '#adaba7', '#6e6c6a', '#94817a'], grano: 8000, contraste: 0.25 },
+  ctpAccesible: { nombre: 'Contrapiso gris claro', medio: '#cbcac6', base: '#cfceca', semilla: 34, manchas: 0.04, piedras: 420, tamPiedra: [4, 11], tonos: ['#e2e1dd', '#aeada9', '#9b9a97', '#c0bfbb'], grano: 9000, contraste: 0.22 },
+};
+const usados = new Set([...CTP.panos, ...REV.panos].map(p => p.tipo));
 const LIENZOS = { hormigon: canvasHormigon(), ladrillo: canvasLadrillo() };
 const TAM_TEX = { hormigon: [1, 1], ladrillo: [0.68, 0.38] };
+for (const [k, m] of Object.entries(MATERIALES)) if (usados.has(k)) { LIENZOS[k] = canvasMortero(m); TAM_TEX[k] = [1, 1]; }
 const TEX = {};
 for (const k of Object.keys(LIENZOS)) {
   const t = new THREE.CanvasTexture(LIENZOS[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1 / TAM_TEX[k][0], 1 / TAM_TEX[k][1]); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); TEX[k] = t;
 }
-const NOM_TEX = { hormigon: 'Hormigón', ladrillo: 'Ladrillo cerámico', liso: 'Color liso' };
+const NOM_TEX = { hormigon: 'Hormigón', ladrillo: 'Ladrillo cerámico', liso: 'Color liso', ...Object.fromEntries(Object.entries(MATERIALES).map(([k, m]) => [k, m.nombre])) };
 // Coordenadas de textura en metros, proyectando cada triángulo sobre su plano dominante
 function uvMundo(geo) {
   const p = geo.attributes.position, n = p.count, uv = new Float32Array(n * 2);
@@ -837,7 +869,7 @@ function uvMundo(geo) {
 const CAPAS_DEF = [
   { id: 'estructura', nombre: 'Estructura', capas: [['columna', 'Columnas', 'hormigon', '#ffffff'], ['viga', 'Vigas', 'hormigon', '#f2f2f2'], ['losa', 'Losas', 'hormigon', '#fbfbfb'], ['escalera', 'Escaleras', 'hormigon', '#ffffff'], ['tabique', 'Tabiques H°A', 'hormigon', '#ededed'], ['base', 'Bases', 'hormigon', '#e4e4e4'], ['viga_fundacion', 'Vigas de fundación', 'hormigon', '#e4e4e4']] },
   { id: 'albanileria', nombre: 'Albañilería', capas: [['portante12', 'Ladrillo portante 12', 'ladrillo', '#ffffff'], ['hueco12', 'Ladrillo hueco 12', 'ladrillo', '#ffdcc6'], ['hueco8', 'Ladrillo hueco 8', 'ladrillo', '#ffeedd'], ['hueco18', 'Ladrillo hueco 18', 'ladrillo', '#e4f0dc']].filter(c => c[0] !== 'hueco18' || ALB.muros.some(m => m.tipo === 'hueco18'))
-    .concat([[CTP, TIPOS_CTP], [REV, TIPOS_REV]].flatMap(([d, T]) => d.panos.length ? T.map(([id, nombre, color]) => [id, nombre, 'liso', color]) : [])) },
+    .concat([[CTP, TIPOS_CTP], [REV, TIPOS_REV]].flatMap(([d, T]) => d.panos.length ? T.map(([id, nombre]) => [id, nombre, usados.has(id) ? id : 'liso', usados.has(id) ? '#ffffff' : MATERIALES[id].medio]) : [])) },
   { id: 'sanitaria', nombre: 'Instalación sanitaria', capas: [['primaria', 'Cloacal primaria', 'liso', null], ['secundaria', 'Cloacal secundaria', 'liso', null], ['pluvial', 'Pluvial', 'liso', null], ['ventilacion', 'Ventilación y extractores', 'liso', null], ['aire', 'Desagüe aire acond.', 'liso', null], ...(MOSTRAR_ARTEFACTOS ? [['artefactos', 'Artefactos', 'liso', '#f3f4f6']] : []), ['numeros', 'N° de bajada'], ['pases', 'Faltan pases'], ['cruces', 'Cruces con vigas']] },
 ];
 // Subrubros de Albañilería: cada uno con sus capas, su lista en Elementos, su avance y su cómputo
@@ -846,7 +878,10 @@ const capasDeSub = sub => CAPAS_DEF.find(g => g.id === 'albanileria').capas.map(
 const CAPA_GRUPO = {}; const CAPA_DEF = {};
 for (const g of CAPAS_DEF) for (const [id, nombre, tex, color] of g.capas) { CAPA_GRUPO[id] = g.id; CAPA_DEF[id] = { id, nombre, tex: tex || null, color: color || (tex ? css('--i-' + id) || '#888888' : null) }; }
 const capaEstado = {};
-{ const g = leer('capas', {}); for (const id of Object.keys(CAPA_DEF)) capaEstado[id] = { on: true, tex: CAPA_DEF[id].tex, color: CAPA_DEF[id].color, ...(g[id] || {}) }; }
+{ const g = leer('capas', {});
+  // Quien ya había tocado las capas tiene guardados los colores planos de antes: pasan al material nuevo
+  for (const [id, , antes] of [...TIPOS_CTP, ...TIPOS_REV]) if (g[id] && g[id].tex === 'liso' && g[id].color === antes) { delete g[id].tex; delete g[id].color; }
+  for (const id of Object.keys(CAPA_DEF)) capaEstado[id] = { on: true, tex: CAPA_DEF[id].tex, color: CAPA_DEF[id].color, ...(g[id] || {}) }; }
 const guardarCapas = () => guardar('capas', capaEstado);
 const capaOn = id => capaEstado[id] ? capaEstado[id].on : true;
 // Aplica color y textura de una capa a un material (con texturas solo en el modo Capas y si la pieza tiene coordenadas)
@@ -859,11 +894,12 @@ function vestir(mat, id, conTextura = true) {
 // Muestra de la capa: la textura teñida, o el color liso
 function muestraCSS(id) {
   const c = capaEstado[id]; if (!c || !c.color) return 'background:var(--fg2)';
-  if (c.tex && c.tex !== 'liso') return `background-color:${c.color};background-image:url(${urlTex(c.tex)});background-size:${c.tex === 'ladrillo' ? '28px 16px' : '40px 40px'};background-blend-mode:multiply`;
+  if (c.tex && c.tex !== 'liso') return `background-color:${c.color};background-image:${urlTex(c.tex)};background-size:${c.tex === 'ladrillo' ? '28px 16px' : '40px 40px'};background-blend-mode:multiply`;
   return `background:${c.color}`;
 }
 
-const URL_TEX = {}; const urlTex = k => URL_TEX[k] ||= LIENZOS[k].toDataURL();
+// Cada textura va una sola vez a la página, como variable de estilo; las muestras la usan por nombre
+const URL_TEX = {}; const urlTex = k => URL_TEX[k] ||= (document.documentElement.style.setProperty('--tex-' + k, `url(${LIENZOS[k].toDataURL()})`), `var(--tex-${k})`);
 // ---------- Medidas editadas desde la ficha (estructura) ----------
 // En la ficha de cada pieza se puede escribir una medida nueva. La pieza se estira o se acorta sobre ese eje dejando
 // fija una cara: las columnas y tabiques, la de abajo (apoyo); las vigas y losas, la de arriba (fondo de losa); en el
@@ -1586,11 +1622,12 @@ for (const m of ALB.muros) {
   SANP[id] = { k: 'muro', o: m, m: mesh, ppal: mesh, nivel: PISO_MURO[m.piso], centro: c };
 }
 // Contrapisos: una lámina de 3 cm apoyada en la losa, solo para ubicarlos (no es el espesor real)
-const colorCtp = t => capaEstado[t].color;
+// Fondo de los íconos chicos: la textura, o un color parejo si la capa está teñida o sin textura
+const colorCtp = t => { const c = capaEstado[t]; if (!c.tex || c.tex === 'liso' || !MATERIALES[c.tex]) return c.color; return c.color === '#ffffff' ? `${urlTex(c.tex)} 0 0/36px 36px` : '#' + new THREE.Color(MATERIALES[c.tex].medio).multiply(new THREE.Color(c.color)).getHexString(); };
 const CTPS = [], matCtp = {};
 for (const c of CTP.panos) {
   const geo = merge(c.partes.map(q => new THREE.ExtrudeGeometry(new THREE.Shape(q.p.map(([x, y]) => new THREE.Vector2(x - OX, y - OY))), { depth: 0.03, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, q.z + 0.005, 0)));
-  geo.computeVertexNormals();
+  geo.computeVertexNormals(); uvMundo(geo);
   const mesh = new THREE.Mesh(geo, matCtp[c.tipo] ||= new THREE.MeshLambertMaterial({ transparent: true })), id = 'ctp:' + c.id; mesh.userData.id = id;
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), bordeMuro));
   escena.add(mesh); sanMallas.push(mesh); CTPS.push(mesh);
@@ -1600,7 +1637,7 @@ for (const c of CTP.panos) {
 const matSinMuro = new THREE.MeshLambertMaterial({ color: 0xd92d20, transparent: true });
 for (const c of REV.panos) {
   const caja = (t, e) => { const [x0, y0, x1, y1] = t.p, l = Math.hypot(x1 - x0, y1 - y0); return new THREE.BoxGeometry(l, t.z1 - t.z0, e).rotateY(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2 - OX, (t.z0 + t.z1) / 2, -((y0 + y1) / 2 - OY)); };
-  const geo = merge(c.tramos.map(t => caja(t, 0.03))), mesh = new THREE.Mesh(geo, matCtp[c.tipo] ||= new THREE.MeshLambertMaterial({ transparent: true })), id = 'rev:' + c.id; mesh.userData.id = id;
+  const geo = uvMundo(merge(c.tramos.map(t => caja(t, 0.03)))), mesh = new THREE.Mesh(geo, matCtp[c.tipo] ||= new THREE.MeshLambertMaterial({ transparent: true })), id = 'rev:' + c.id; mesh.userData.id = id;
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), bordeMuro));
   const sin = c.tramos.filter(t => t.sin); if (sin.length) mesh.add(new THREE.Mesh(merge(sin.map(t => caja(t, 0.05))), matSinMuro));
   escena.add(mesh); sanMallas.push(mesh); CTPS.push(mesh);
@@ -1611,7 +1648,7 @@ function pintarPanos() {
   for (const mesh of CTPS) {
     const s = SANP[mesh.userData.id]; if (!s) continue;
     mesh.visible = capaOn(s.o.tipo) && visibleNivel(s.nivel) && !ocultos.has(mesh.userData.id);
-    const mat = mesh.material = matCtp[s.o.tipo]; vestir(mat, s.o.tipo, false); mat.color.multiplyScalar(s.k === 'ctp' ? 0.75 : 1.15); mat.opacity = inst ? 0.12 : 1; mat.depthWrite = !inst;
+    const mat = mesh.material = matCtp[s.o.tipo]; vestir(mat, s.o.tipo, !inst); mat.color.multiplyScalar(s.k === 'ctp' ? 0.75 : s.o.tipo === 'revInterior' ? 0.97 : s.o.tipo === 'revExterior' ? 1.08 : 1.15); mat.opacity = inst ? 0.12 : 1; mat.depthWrite = !inst;
     for (const h of mesh.children) h.visible = !inst;
   }
 }
@@ -3177,12 +3214,12 @@ function armarCapas() {
     for (const [id] of g.capas) {
       const sub = g.id === 'albanileria' && SUBRUBROS.find(([k]) => capasDeSub(k)[0] === id);
       if (sub) h += `${sub[0] !== SUBRUBROS[0][0] ? '</div>' : ''}<div><div class="capa-sub"><label><input type="checkbox" data-sub="${sub[0]}"> ${sub[1]}</label></div>`;
-      const c = capaEstado[id], conTex = (g.id !== 'sanitaria' || id === 'artefactos') && !NOM_PANO[id];
+      const c = capaEstado[id], conTex = g.id !== 'sanitaria' || id === 'artefactos';
       h += `<div class="capa"><label><input type="checkbox" data-capa="${id}"${c.on ? ' checked' : ''}> <span>${CAPA_DEF[id].nombre}</span></label>` +
         (c.color ? `<button type="button" class="muestra" data-ed="${id}" style="${muestraCSS(id)}" aria-label="Cambiar color o textura de ${CAPA_DEF[id].nombre}" aria-expanded="false"></button>` : '') + `</div>`;
       if (c.color) h += `<div class="capa-editor" id="ed-${id}" hidden>
         <label>Color <input type="color" data-col="${id}" value="${c.color}"></label>
-        ${conTex ? `<label>Textura <select data-tex="${id}">${['hormigon', 'ladrillo', 'liso'].map(t => `<option value="${t}"${(c.tex || 'liso') === t ? ' selected' : ''}>${NOM_TEX[t]}</option>`).join('')}</select></label>` : ''}
+        ${conTex ? `<label>Textura <select data-tex="${id}">${[...(LIENZOS[id] ? [id] : []), 'hormigon', 'ladrillo', 'liso'].map(t => `<option value="${t}"${(c.tex || 'liso') === t ? ' selected' : ''}>${NOM_TEX[t]}</option>`).join('')}</select></label>` : ''}
         <button type="button" class="btn" data-reset="${id}">Restablecer</button></div>`;
     }
     h += (g.id === 'albanileria' ? '</div>' : '') + `</div></div>`;

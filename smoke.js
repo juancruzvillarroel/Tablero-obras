@@ -13,7 +13,7 @@ const w = dom.window;
 w.localStorage.setItem('tablero.proyecto', obra);
 w.matchMedia = () => ({ matches: false, addEventListener() {} });
 w.ResizeObserver = class { observe() {} };
-w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) });
+w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (o, k) => k in o ? o[k] : () => ({ addColorStop() {} }), set: (o, k, v) => (o[k] = v, true) });
 w.HTMLCanvasElement.prototype.toDataURL = () => 'data:,';
 w.requestAnimationFrame = () => 0;
 const THREE = require('three');
