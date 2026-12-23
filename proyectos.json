@@ -14,21 +14,24 @@
     "ctp": "alb/contrapisos.json",
     "rev": "alb/revoques.json",
     "rvt": "rvt/revestimientos.json",
+    "yes": "yes/cielorrasos.json",
     "archivos": [
       {
         "rol": "Modelo de estructura",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/02_ESTRUCTURA/RICH_ES_3D.skp",
-        "cargado": "2026-12-14T12:53:49.784Z",
-        "tam": 4380899,
+        "cargado": "2026-12-23T19:25:54.995Z",
+        "tam": 6109805,
         "proceso": "skp",
-        "mtime": "2026-12-14T12:48:27.393Z"
+        "mtime": "2026-12-17T20:01:02.000Z"
       },
       {
         "rol": "Plano de estructura del ingeniero",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/02_ESTRUCTURA/01_ESTRUCTURA/DWG/RICH_ES.dwg",
         "leido": "RICH_ES.dxf",
-        "cargado": "2026-11-13T11:04:00-03:00",
-        "proceso": "es"
+        "cargado": "2026-12-23T19:25:59.203Z",
+        "proceso": "es",
+        "tam": 1655062,
+        "mtime": "2026-12-22T19:57:17.000Z"
       },
       {
         "rol": "Albañilería",
@@ -42,8 +45,9 @@
         "rol": "Instalación sanitaria",
         "ruta": "04_DOCUMENTACIÓN TÉCNICA/03_INSTALACIONES/01_INSTALACIÓN SANITARIA/01_CLOACAL/DWG/RICH_INS_CLO.dwg",
         "proceso": "san",
-        "cargado": "2026-11-19T15:53:48.263Z",
-        "tam": 599898
+        "cargado": "2026-12-23T19:26:01.276Z",
+        "tam": 624021,
+        "mtime": "2026-12-21T19:14:16.000Z"
       },
       {
         "rol": "Contrapisos",
@@ -76,6 +80,14 @@
         "cargado": "2026-12-23T14:12:41.332Z",
         "tam": 185559,
         "mtime": "2026-12-23T14:06:19.000Z"
+      },
+      {
+        "rol": "Cielorrasos",
+        "ruta": "04_DOCUMENTACIÓN TÉCNICA/06_YESERÍA Y DURLOCK/01_CIELORRASOS/DWG/RICH_YES_CLR.dwg",
+        "proceso": "clr",
+        "cargado": "2026-12-23T19:26:12.986Z",
+        "tam": 340240,
+        "mtime": "2026-12-23T19:15:44.000Z"
       }
     ]
   },
