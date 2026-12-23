@@ -28,7 +28,7 @@ try { for (const s of scripts) w.eval(s); } catch (e) { console.log('ERROR al ca
 const $ = s => w.document.querySelector(s);
 console.log('kpis:', $('#kpis').textContent.replace(/\s+/g, ' ').slice(0, 120));
 // recorrer pestañas y modos
-for (const k of ['elementos', 'computo', 'sanitaria', 'albanileria', 'resumen']) { $('#t-' + k).click(); }
+for (const k of ['elementos', 'computo', 'sanitaria', 'albanileria', 'revestimientos', 'yeseria', 'resumen']) { $('#t-' + k)?.click(); }
 for (const b of w.document.querySelectorAll('#modos button')) b.click();
 $('#t-sanitaria').click();
 const sanTxt = $('#p-sanitaria').textContent.replace(/\s+/g, ' ');

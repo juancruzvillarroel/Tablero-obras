@@ -70,6 +70,8 @@ después se carga con Actualizar.
 | `servidor-tablero.js` | Servidor local: sirve el tablero y atiende el menú Archivos (también desde la página online). |
 | `skp/`, `hab/`, `lib/`, `cdc/` | Estructura de Argerich 2984, Habana 3329, Libertador 3174 y Condarco 3187 desde SketchUp (`exportar.rb` + extracción). |
 | `san/` | Instalación sanitaria de Argerich desde el CAD. |
+| `rvt/` | Revestimientos de Argerich (solados, zócalos y colocaciones de paredes) desde el CAD. |
+| `yes/` | Yesería y Durlock de Argerich: cielorrasos desde el CAD (los tabiques esperan su plano). |
 | `alb/`, `lib/alb/` | Muros de Argerich y de Libertador desde el CAD de albañilería. |
 | `superposiciones.js` | Descuenta el hormigón compartido entre piezas que se superponen. |
 

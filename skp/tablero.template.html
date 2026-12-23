@@ -436,6 +436,7 @@ label.hecho input { width: 16px; height: 16px; accent-color: var(--ink); }
     <div class="cuerpo" id="p-sanitaria" role="tabpanel" hidden></div>
     <div class="cuerpo" id="p-albanileria" role="tabpanel" hidden></div>
     <div class="cuerpo" id="p-revestimientos" role="tabpanel" hidden></div>
+    <div class="cuerpo" id="p-yeseria" role="tabpanel" hidden></div>
   </aside>
 </div>
 
@@ -483,12 +484,19 @@ const TIPOS_SOL = [['solInterior', 'Interior'], ['solHumedo', 'Húmedo (baños)'
 const TIPOS_ZOC = [['zocInterior', 'Zócalo interior'], ['zocExterior', 'Zócalo exterior']];
 const TIPOS_COL = [['colBanos', 'Baños'], ['colCocinas', 'Cocinas']];
 const NOM_RVT = Object.fromEntries([...TIPOS_SOL, ...TIPOS_ZOC, ...TIPOS_COL].map(t => [t[0], t[1]]));
+// Yesería y Durlock: cielorrasos en m². Los tabiques de durlock ("dur") esperan su plano.
+const YES = PROY.yes || { pisos: {}, clr: [], dur: [] };
+const TIPOS_CLR = [['clrInterior', 'Interior'], ['clrExterior', 'Exterior']].filter(t => t[0] === 'clrInterior' || YES.clr.some(c => c.tipo === t[0])), TIPOS_DUR = [['durTabique', 'Tabique de durlock']];
+const NOM_YES = { clrInterior: 'Cielorraso interior', clrExterior: 'Cielorraso exterior', durTabique: 'Tabique de durlock' };
 // Contrapisos y revoques son paños: comparten selección, ficha, capas, Elementos y Avance
 const PANOS = { ctp: { d: CTP, uno: 'Contrapiso', nombre: 'Contrapisos', rubro: 'contrapisos', grupo: 'albanileria', un: 'm²', tipos: TIPOS_CTP }, rev: { d: REV, uno: 'Revoque', nombre: 'Revoques', rubro: 'revoques', grupo: 'albanileria', un: 'm²', tipos: TIPOS_REV },
   sol: { d: { panos: RVT.sol, pisos: RVT.pisos }, uno: 'Solado', nombre: 'Solados', rubro: 'solados', grupo: 'revestimientos', un: 'm²', tipos: TIPOS_SOL },
   zoc: { d: { panos: RVT.zoc, pisos: RVT.pisos }, uno: 'Zócalo', nombre: 'Zócalos', rubro: 'zocalos', grupo: 'revestimientos', un: 'ml', tipos: TIPOS_ZOC },
-  col: { d: { panos: RVT.col, pisos: RVT.pisos }, uno: 'Colocación de pared', nombre: 'Colocaciones paredes', rubro: 'colocaciones', grupo: 'revestimientos', un: 'm²', tipos: TIPOS_COL } }, NOM_PANO = { ...NOM_CTP, ...NOM_REV, ...NOM_RVT };
-const hayRvt = ['sol', 'zoc', 'col'].some(k => PANOS[k].d.panos.length);
+  col: { d: { panos: RVT.col, pisos: RVT.pisos }, uno: 'Colocación de pared', nombre: 'Colocaciones paredes', rubro: 'colocaciones', grupo: 'revestimientos', un: 'm²', tipos: TIPOS_COL },
+  clr: { d: { panos: YES.clr, pisos: YES.pisos }, uno: 'Cielorraso', nombre: 'Cielorrasos', rubro: 'cielorrasos', grupo: 'yeseria', un: 'm²', tipos: TIPOS_CLR },
+  dur: { d: { panos: YES.dur, pisos: YES.pisos }, uno: 'Tabique de durlock', nombre: 'Tabiques de durlock', rubro: 'durlock', grupo: 'yeseria', un: 'm²', tipos: TIPOS_DUR } }, NOM_PANO = { ...NOM_CTP, ...NOM_REV, ...NOM_RVT, ...NOM_YES };
+const NOM_GRUPO = { albanileria: 'Albañilería', revestimientos: 'Revestimientos', yeseria: 'Yesería y Durlock' };
+const hayRvt = ['sol', 'zoc', 'col'].some(k => PANOS[k].d.panos.length), hayYes = ['clr', 'dur'].some(k => PANOS[k].d.panos.length);
 const esPano = s => !!s && !!PANOS[s.k];
 const $ = s => document.querySelector(s);
 const fmt = (n, d = 2) => (n ?? 0).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -676,6 +684,7 @@ $('#proyNombre').textContent = PROY.nombre; document.title = 'Modelo ' + PROY.no
     if (/REVOQ/.test(n) && hay('rev')) return 'rev';
     if (/SOLADO/.test(n) && hay('sol')) return 'sol';
     if (/PAREDES/.test(n) && hay('par')) return 'par';
+    if (/YES_CLR|YES_CR|CIELORR/.test(n) && hay('clr')) return 'clr';
     if (/ALB|MURO/.test(n) && !/CONTRAP|REVOQ/.test(n) && hay('alb')) return 'alb';
     if (/INS|CLO|SANIT|PLUV/.test(n) && hay('san')) return 'san';
     if (/(^|[_ -])ES([_ .-]|$)|ESTRUC/.test(n) && hay('es')) return 'es';
@@ -877,6 +886,9 @@ Object.assign(MATERIALES, {
   zocExterior: { nombre: 'Zócalo exterior', medio: '#6f6558', base: '#6f6558', junta: '#4a433a', a: 0.6, h: 0.6, semilla: 46, veta: 200 },
   colBanos: { nombre: 'Cerámico de pared', medio: '#cfe0e4', base: '#d5e6ea', junta: '#93a6ab', a: 0.6, h: 0.3, semilla: 47 },
   colCocinas: { nombre: 'Azulejo trabado', medio: '#c3d3b8', base: '#c9d9be', junta: '#88987d', a: 0.2, h: 0.1, semilla: 48, trabado: true },
+  clrInterior: { nombre: 'Placa de yeso', medio: '#eeece6', base: '#f1efe9', junta: '#cfccc3', a: 1.2, h: 2.4, semilla: 51 },
+  clrExterior: { nombre: 'Placa de exterior', medio: '#c9d6cf', base: '#cddad3', junta: '#a3b3aa', a: 1.2, h: 2.4, semilla: 52 },
+  durTabique: { nombre: 'Placa de yeso', medio: '#e3ded2', base: '#e6e1d5', junta: '#c2bcae', a: 1.2, h: 2.4, semilla: 53 },
 });
 const usados = new Set(Object.values(PANOS).flatMap(x => x.d.panos).map(p => p.tipo));
 const LIENZOS = { hormigon: canvasHormigon(), ladrillo: canvasLadrillo() };
@@ -910,6 +922,7 @@ const CAPAS_DEF = [
   { id: 'albanileria', nombre: 'Albañilería', capas: [['portante12', 'Ladrillo portante 12', 'ladrillo', '#ffffff'], ['hueco12', 'Ladrillo hueco 12', 'ladrillo', '#ffdcc6'], ['hueco8', 'Ladrillo hueco 8', 'ladrillo', '#ffeedd'], ['hueco18', 'Ladrillo hueco 18', 'ladrillo', '#e4f0dc']].filter(c => c[0] !== 'hueco18' || ALB.muros.some(m => m.tipo === 'hueco18')).map(c => [...c, 'mamposteria'])
     .concat(capasPanos('albanileria')) },
   ...(hayRvt ? [{ id: 'revestimientos', nombre: 'Revestimientos', capas: capasPanos('revestimientos') }] : []),
+  ...(hayYes ? [{ id: 'yeseria', nombre: 'Yesería y Durlock', capas: capasPanos('yeseria') }] : []),
   { id: 'sanitaria', nombre: 'Instalación sanitaria', capas: [['primaria', 'Cloacal primaria', 'liso', null], ['secundaria', 'Cloacal secundaria', 'liso', null], ['pluvial', 'Pluvial', 'liso', null], ['ventilacion', 'Ventilación y extractores', 'liso', null], ['aire', 'Desagüe aire acond.', 'liso', null], ...(MOSTRAR_ARTEFACTOS ? [['artefactos', 'Artefactos', 'liso', '#f3f4f6']] : []), ['numeros', 'N° de bajada'], ['pases', 'Faltan pases'], ['cruces', 'Cruces con vigas']] },
 ];
 // Subrubros de cada rubro: cada uno con sus capas, su lista en Elementos, su avance y su cómputo
@@ -1231,9 +1244,9 @@ addEventListener('keydown', ev => { if (ev.key === 'Escape' && hayEleccion()) el
 
 // ---------- Pestañas ----------
 // Avance: lo hecho de la obra (compartido). Mientras está abierta, en el modelo lo que falta se ve transparente.
-const PEST = [['resumen', 'Resumen'], ['avance', 'Avance'], ['elementos', 'Elementos'], ['computo', 'Estructura H°A'], ['albanileria', 'Albañilería'], ...(hayRvt ? [['revestimientos', 'Revestimientos']] : []), ['sanitaria', 'Sanitaria']];
+const PEST = [['resumen', 'Resumen'], ['avance', 'Avance'], ['elementos', 'Elementos'], ['computo', 'Estructura H°A'], ['albanileria', 'Albañilería'], ...(hayRvt ? [['revestimientos', 'Revestimientos']] : []), ...(hayYes ? [['yeseria', 'Yesería y Durlock']] : []), ['sanitaria', 'Sanitaria']];
 // Pestañas de rubros con subrubros: qué se rehace cuando cambia algo del modelo
-const TAB_RUBRO = { albanileria: () => refrescarAlbanileria(), revestimientos: () => refrescarRevestimientos() };
+const TAB_RUBRO = { albanileria: () => refrescarAlbanileria(), revestimientos: () => refrescarRevestimientos(), yeseria: () => refrescarYeseria() };
 let pestana = 'resumen';
 for (const [k, n] of PEST) {
   const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 't-' + k; b.dataset.k = k;
@@ -1693,18 +1706,19 @@ for (const c of REV.panos) {
 function sumarPano(k, c, geo) {
   uvMundo(geo); const mesh = new THREE.Mesh(geo, matCtp[c.tipo] ||= new THREE.MeshLambertMaterial({ transparent: true })), id = k + ':' + c.id; mesh.userData.id = id;
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), bordeMuro)); escena.add(mesh); sanMallas.push(mesh); CTPS.push(mesh);
-  SANP[id] = { k, o: c, m: mesh, ppal: mesh, nivel: RVT.pisos[c.piso].nivel, centro: new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3()) };
+  SANP[id] = { k, o: c, m: mesh, ppal: mesh, nivel: PANOS[k].d.pisos[c.piso].nivel, centro: new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3()) };
 }
 for (const c of RVT.sol) { const geo = merge(c.partes.map(q => new THREE.ExtrudeGeometry(new THREE.Shape(q.p.map(([x, y]) => new THREE.Vector2(x - OX, y - OY))), { depth: 0.015, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, q.z + 0.037, 0))); geo.computeVertexNormals(); sumarPano('sol', c, geo); }
 const cajaTramo = (t, e, sube = 0) => { const [x0, y0, x1, y1] = t.p, l = Math.hypot(x1 - x0, y1 - y0); return new THREE.BoxGeometry(l, t.z1 - t.z0, e).rotateY(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2 - OX, (t.z0 + t.z1) / 2 + sube, -((y0 + y1) / 2 - OY)); };
 for (const c of RVT.zoc) sumarPano('zoc', c, merge(c.tramos.map(t => cajaTramo(t, 0.055, 0.052))));
 for (const c of RVT.col) sumarPano('col', c, merge(c.tramos.map(t => cajaTramo(t, 0.045))));
+for (const c of YES.clr) { const geo = merge(c.partes.map(q => new THREE.ExtrudeGeometry(new THREE.Shape(q.p.map(([x, y]) => new THREE.Vector2(x - OX, y - OY))), { depth: 0.0125, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, q.z, 0))); geo.computeVertexNormals(); sumarPano('clr', c, geo); }
 function pintarPanos() {
   const inst = modo === 'instalacion';
   for (const mesh of CTPS) {
     const s = SANP[mesh.userData.id]; if (!s) continue;
     mesh.visible = capaOn(s.o.tipo) && visibleNivel(s.nivel) && !ocultos.has(mesh.userData.id);
-    const mat = mesh.material = matCtp[s.o.tipo]; vestir(mat, s.o.tipo, !inst); mat.color.multiplyScalar(s.k === 'ctp' || s.k === 'sol' ? 0.75 : s.k !== 'rev' ? 1 : s.o.tipo === 'revInterior' ? 0.97 : s.o.tipo === 'revExterior' ? 1.08 : 1.15); mat.opacity = inst ? 0.12 : 1; mat.depthWrite = !inst;
+    const mat = mesh.material = matCtp[s.o.tipo]; vestir(mat, s.o.tipo, !inst); mat.color.multiplyScalar(s.k === 'ctp' || s.k === 'sol' || s.k === 'clr' ? 0.75 : s.k !== 'rev' ? 1 : s.o.tipo === 'revInterior' ? 0.97 : s.o.tipo === 'revExterior' ? 1.08 : 1.15); mat.opacity = inst ? 0.12 : 1; mat.depthWrite = !inst;
     for (const h of mesh.children) h.visible = !inst;
   }
 }
@@ -1764,6 +1778,35 @@ function refrescarRevestimientos() {
   const nota = { sol: 'Superficie de cada paño dibujado en el plano, sin desperdicio.', zoc: 'Metros lineales dibujados en el plano, sin desperdicio. Los vanos de puerta no están dibujados y no se cuentan.',
     col: 'Largo dibujado × alto: 2,30 m en baños y 0,60 m en cocinas, sin desperdicio. En los baños se descuenta la puerta: ahí se cuenta solo lo que queda por encima del dintel.' }[q];
   refrescarPanos(q, x.nombre, x.tipos, () => `<p class="nota">${nota}</p>`, '#rvtCuerpo');
+}
+// Pestaña Yesería y Durlock. Los materiales salen con las mismas cuentas que el cómputo del sistema de gestión
+// (Estudio-JES, src/lib/computos.ts): consumos del manual de Durlock para junta tomada con montantes cada 40 cm, más 10 % de
+// desperdicio; las soleras salen del contorno de cada paño. Cada tipo de placa se redondea por separado, y el total de la
+// obra una sola vez, así que puede dar algo menos que la suma de los pisos.
+// T2 (placa a perfil): 50 por cada placa a comprar, pedido del 23/12/2026; el sistema de gestión usa 18 por m².
+const T2_PLACA = 50, PLACA = 1.2 * 2.4, DESP_YES = 1.1, BARRA = 2.6;
+const MAT_CLR = [['placas', 'Placas de 1,20 × 2,40 m', 'un', (m, p) => m / PLACA], ['soleras', 'Soleras 35 mm', 'barras', (m, p) => p / BARRA], ['montantes', 'Montantes 34 mm', 'barras', m => m * 3.2 / BARRA], ['t1', 'Tornillos T1', 'un', m => m * 16], ['t2', 'Tornillos T2', 'un', null], ['fijaciones', 'Fijaciones', 'un', m => m * 6]];
+let subYes = leer('subYes', 'cielorrasos'), selYes = null; const clrAbiertos = new Set(leer('clrAbiertos', []));
+function htmlCielorrasos() {
+  const D = PANOS.clr.d, L = D.panos.filter(cuentaPano('clr')).map(c => { const f = fSan(SANP['clr:' + c.id]); return { ...c, sup: c.sup * f, per: c.per * f }; });
+  const de = (p, t) => { const q = L.filter(c => (!p || c.piso === p) && c.tipo === t); return [q.reduce((a, c) => a + c.sup, 0), q.reduce((a, c) => a + c.per, 0)]; };
+  const cant = (p, t, f) => !f ? T2_PLACA * cant(p, t, MAT_CLR[0][3]) : Math.ceil(f(...de(p, t)) * DESP_YES - 1e-7), T = TIPOS_CLR.map(t => t[0]).filter(t => L.some(c => c.tipo === t)), V = T.length > 1 ? T : [];   // con un solo tipo alcanza con la cantidad
+  const fila = (p, nombre) => {
+    const id = p || 'total', ab = clrAbiertos.has(id), m2 = T.reduce((a, t) => a + de(p, t)[0], 0), placas = T.reduce((a, t) => a + cant(p, t, MAT_CLR[0][3]), 0), n = v => v ? fmt(v, 0) : '–';
+    return `<tr class="clic" data-clr="${id}"${p ? '' : ' style="font-weight:700"'}><td><button type="button" class="ojo" aria-expanded="${ab}" aria-label="${ab ? 'Cerrar' : 'Abrir'} materiales de ${esc(nombre)}">${ab ? '▾' : '▸'}</button> ${esc(nombre)}</td><td class="r num">${fmt(m2, 1)}</td><td class="r num">${n(placas)}</td></tr>` + (ab ? `<tr><td colspan="3" style="padding:0 0 10px 22px"><table><thead><tr><th>Material</th>${V.map(t => `<th class="r">${TIPOS_CLR.find(x => x[0] === t)[1]}</th>`).join('')}<th class="r">${V.length ? 'Total' : 'Cantidad'}</th></tr></thead><tbody><tr><td>Superficie <span class="sec">m²</span></td>${V.map(t => `<td class="r num">${de(p, t)[0] ? fmt(de(p, t)[0], 1) : '–'}</td>`).join('')}<td class="r num">${fmt(m2, 1)}</td></tr>${MAT_CLR.map(([, nom, un, f]) => `<tr><td>${nom} <span class="sec">${un}</span></td>${V.map(t => `<td class="r num">${n(cant(p, t, f))}</td>`).join('')}<td class="r num">${n(T.reduce((a, t) => a + cant(p, t, f), 0))}</td></tr>`).join('')}</tbody></table></td></tr>` : '');
+  };
+  return `<section><h2>Cielorrasos <small>${esc(archivoDe('clr') || 'CAD')}${marcaVisible()}</small></h2>
+    <div class="tabla-wrap"><table><thead><tr><th>Piso</th><th class="r">m²</th><th class="r">Placas</th></tr></thead><tbody>${Object.entries(D.pisos).filter(([p]) => L.some(c => c.piso === p)).map(([p, o]) => fila(p, o.nombre)).join('')}${L.length ? fila(null, 'Total') : ''}</tbody></table></div>
+    <p class="nota">Tocá un piso para ver sus materiales. Los m² son los del plano; placas y materiales incluyen 10 % de desperdicio. Soleras y montantes, en barras de 2,60 m. Tornillos T2: 50 por placa. ${V.length ? 'Interior y exterior se redondean por separado. ' : ''}El total de la obra se redondea una sola vez: puede dar algo menos que la suma de los pisos.</p></section>`;
+}
+function refrescarYeseria() {
+  const k = seleccion && SANP[seleccion]?.k; if (seleccion !== selYes) { selYes = seleccion; if (PANOS[k]?.grupo === 'yeseria') subYes = PANOS[k].rubro; }
+  botonesSub('yeseria', 'Yesería y Durlock', subYes, {}, 'yesCuerpo', id => { subYes = id; guardar('subYes', subYes); refrescarYeseria(); });
+  if (subYes === 'durlock') return refrescarPanos('dur', 'Tabiques de durlock', TIPOS_DUR, () => '', '#yesCuerpo');
+  const p = $('#yesCuerpo');
+  p.innerHTML = (k === 'clr' ? '<section><h2>Elemento</h2>' + fichaSan(seleccion).replace('id="cerrarFicha"', 'data-cerrar') + '</section>' : '') + htmlCielorrasos();
+  p.querySelector('[data-cerrar]')?.addEventListener('click', () => elegir(null));
+  p.querySelectorAll('tr[data-clr]').forEach(tr => tr.onclick = () => { const id = tr.dataset.clr; clrAbiertos.has(id) ? clrAbiertos.delete(id) : clrAbiertos.add(id); guardar('clrAbiertos', [...clrAbiertos]); refrescarYeseria(); });
 }
 function refrescarPanos(k, titulo, TIPOS_P, nota, donde = '#albCuerpo') {
   const p = $(donde);
@@ -3173,7 +3216,7 @@ function fichaSan(id) {
     extra = extraMuro + `<div class="comparar"><span>${enEdicion === 'muro:' + m.id ? '<b>Editando:</b> arrastrá las flechas de las puntas (largo), la de arriba o la de abajo (altura y arranque) o las de los costados (corren el muro sin cambiar su espesor); o agarrá el muro para moverlo; se engancha con columnas, vigas, losas y otros muros. Shift: mover en una sola dirección. Alt: sin enganche. Esc: terminar. Ctrl+Z deshace.' : 'Doble clic sobre el muro para editar su largo y su altura.'}</span>${m.sinLosa ? `<span>Sin losa arriba: se tomó una altura de ${fmt(m.alto, 2)} m (muro de azotea).</span>` : ''}${m.nuevo ? `<span class="dif">Muro agregado en el tablero (no está en el CAD).</span>` : ''}${editado(m) && !m.nuevo ? `<span class="dif">Modificado (original: ${fmt(largoOriginal(m), 2)} m de largo × ${fmt(m.z1Orig - m.z0, 2)} m de alto).</span><button type="button" class="btn" data-restablecer-muro="${m.id}" style="justify-self:start;margin-top:4px">Volver al original</button>` : ''}</div>`;
   } else if (esPano(s)) {
     const c = s.o; titulo = c.nombre; sub = `${PANOS[s.k].uno} · ${NOM_PANO[c.tipo]} · ${PANOS[s.k].d.pisos[c.piso].nombre}`; color = colorCtp(c.tipo);
-    med = s.k === 'sol' ? [['Superficie', fmt(c.sup, 2) + ' m²']] : s.k === 'zoc' ? [['Largo', fmt(c.sup, 2) + ' ml']] : s.k === 'col' ? [['Superficie', fmt(c.sup, 2) + ' m²'], ['Largo', fmt(c.largo, 2) + ' m'], ['Alto', fmt(RVT.altos[c.tipo], 2) + ' m'], ...(c.vanos ? [['Vano de puerta', fmt(c.vanos, 2) + ' m']] : [])] : s.k === 'ctp' ? [['Superficie', fmt(c.sup, 2) + ' m²'], ['Espesor', 'a definir']] : [['Superficie', fmt(c.sup, 2) + ' m²'], ['Largo', fmt(c.largo, 2) + ' m'], ['Alto', [...new Set(c.tramos.map(t => t.z1 - t.z0))].sort((a, b) => a - b).filter((h, i, A) => !i || i === A.length - 1).map(h => fmt(h, 2)).filter((h, i, A) => A.indexOf(h) === i).join(' a ') + ' m']];
+    med = s.k === 'clr' ? [['Superficie', fmt(c.sup, 2) + ' m²'], ['Perímetro', fmt(c.per, 2) + ' ml'], ['Altura', fmt(c.alto, 2) + ' m (provisoria)']] : s.k === 'sol' ? [['Superficie', fmt(c.sup, 2) + ' m²']] : s.k === 'zoc' ? [['Largo', fmt(c.sup, 2) + ' ml']] : s.k === 'col' ? [['Superficie', fmt(c.sup, 2) + ' m²'], ['Largo', fmt(c.largo, 2) + ' m'], ['Alto', fmt(RVT.altos[c.tipo], 2) + ' m'], ...(c.vanos ? [['Vano de puerta', fmt(c.vanos, 2) + ' m']] : [])] : s.k === 'ctp' ? [['Superficie', fmt(c.sup, 2) + ' m²'], ['Espesor', 'a definir']] : [['Superficie', fmt(c.sup, 2) + ' m²'], ['Largo', fmt(c.largo, 2) + ' m'], ['Alto', [...new Set(c.tramos.map(t => t.z1 - t.z0))].sort((a, b) => a - b).filter((h, i, A) => !i || i === A.length - 1).map(h => fmt(h, 2)).filter((h, i, A) => A.indexOf(h) === i).join(' a ') + ' m']];
     if (s.k === 'rev' && c.sin > 0.3) extra = `<div class="comparar"><span class="dif">${fmt(c.sin, 2)} m² sin muro ni columna detrás en los planos de hoy (en rojo en el modelo).</span></div>`;
     if (s.k === 'rev' && c.est > 0.3) extra = (extra || '') + `<p class="nota">${fmt(c.est, 2)} m² van sobre estructura que todavía no está cargada en el modelo.</p>`;
   } else if (s.k === 'artefacto') {
@@ -3340,7 +3383,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-re
 // ---------- Elementos y avance de obra por rubro ----------
 // Cada elemento (estructura, muro, caño o artefacto) se tilda como hecho. El avance de cada rubro se mide en su
 // unidad: estructura en m³ de hormigón, albañilería en m² de muro y sanitaria en metros de caño.
-const RUBROS = [['estructura', 'Estructura H°A', 'm³'], ['albanileria', 'Mampostería', 'm²', 'Albañilería'], ...Object.values(PANOS).map(x => [x.rubro, x.nombre, x.un, x.grupo === 'albanileria' ? 'Albañilería' : 'Revestimientos']), ['sanitaria', 'Instalación sanitaria', 'm']];
+const RUBROS = [['estructura', 'Estructura H°A', 'm³'], ['albanileria', 'Mampostería', 'm²', 'Albañilería'], ...Object.values(PANOS).map(x => [x.rubro, x.nombre, x.un, NOM_GRUPO[x.grupo]]), ['sanitaria', 'Instalación sanitaria', 'm']];
 function itemsObra() {
   const it = [];
   for (const e of EL) it.push({ id: e.id, rubro: 'estructura', nivel: e.l, nombre: e.n, tipo: NOM_TIPO[e.t], det: e.s || '', cant: e.vol, un: 'm³', color: `var(--s-${e.t})` });
