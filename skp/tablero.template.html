@@ -189,16 +189,16 @@ header.obra .solo-visible, .kpi-filtro { color: #f5c04a; }
 .capa-grupo + .capa-grupo { border-top: 1px solid var(--line2); margin-top: 4px; padding-top: 4px; }
 .capa-gcab { display: flex; align-items: center; gap: 2px; font-weight: 600; }
 .capa-gcab label, .capa label { display: flex; align-items: center; gap: 6px; cursor: pointer; flex: 1; min-width: 0; }
-.capa-gcab .pliegue { border: 0; background: none; width: 18px; cursor: pointer; color: var(--muted); padding: 0; }
+.capa-gcab .pliegue, .capa-sub .pliegue { border: 0; background: none; width: 18px; cursor: pointer; color: var(--muted); padding: 0; }
 .capa { display: flex; align-items: center; gap: 6px; padding: 2px 0 2px 20px; }
 .capa span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .capa .muestra { width: 26px; height: 16px; border-radius: 4px; border: 1px solid var(--line); cursor: pointer; flex: none; padding: 0; }
-.capa-sub { padding: 4px 0 1px 20px; font-size: 12px; color: var(--fg2); font-weight: 600; }
-.capa-sub label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.capa-sub ~ .capa { padding-left: 32px; }
-.capa-sub ~ .capa span { white-space: normal; line-height: 1.25; }
+.capa-sub { display: flex; align-items: center; gap: 2px; padding: 4px 0 1px 10px; font-size: 12px; color: var(--fg2); font-weight: 600; }
+.capa-sub label { display: flex; align-items: center; gap: 6px; cursor: pointer; flex: 1; min-width: 0; }
+.capa-subl .capa { padding-left: 42px; }
+.capa-subl .capa span { white-space: normal; line-height: 1.25; }
 #albCuerpo { display: flex; flex-direction: column; gap: 22px; }
-.capa-sub ~ .capa-editor { padding-left: 56px; }
+.capa-subl .capa-editor { padding-left: 66px; }
 .subrubros { display: flex; gap: 6px; flex-wrap: wrap; }
 .subrubros button { flex: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border: 1px solid var(--line); background: var(--raised); border-radius: 10px; padding: 9px 12px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--fg); }
 .subrubros button { flex-wrap: wrap; }
@@ -866,15 +866,17 @@ function uvMundo(geo) {
 }
 
 // ---------- Capas: grupo > elemento, con encendido, color y textura (se guardan en este navegador) ----------
+// Cada capa: [id, nombre, textura, color, subrubro]. Todo rubro (grupo) y todo subrubro sale con su flechita para abrirlo
+// y cerrarlo: para uno nuevo alcanza con poner el subrubro en sus capas y su nombre en SUBRUBROS.
 const CAPAS_DEF = [
   { id: 'estructura', nombre: 'Estructura', capas: [['columna', 'Columnas', 'hormigon', '#ffffff'], ['viga', 'Vigas', 'hormigon', '#f2f2f2'], ['losa', 'Losas', 'hormigon', '#fbfbfb'], ['escalera', 'Escaleras', 'hormigon', '#ffffff'], ['tabique', 'Tabiques H°A', 'hormigon', '#ededed'], ['base', 'Bases', 'hormigon', '#e4e4e4'], ['viga_fundacion', 'Vigas de fundación', 'hormigon', '#e4e4e4']] },
-  { id: 'albanileria', nombre: 'Albañilería', capas: [['portante12', 'Ladrillo portante 12', 'ladrillo', '#ffffff'], ['hueco12', 'Ladrillo hueco 12', 'ladrillo', '#ffdcc6'], ['hueco8', 'Ladrillo hueco 8', 'ladrillo', '#ffeedd'], ['hueco18', 'Ladrillo hueco 18', 'ladrillo', '#e4f0dc']].filter(c => c[0] !== 'hueco18' || ALB.muros.some(m => m.tipo === 'hueco18'))
-    .concat([[CTP, TIPOS_CTP], [REV, TIPOS_REV]].flatMap(([d, T]) => d.panos.length ? T.map(([id, nombre]) => [id, nombre, usados.has(id) ? id : 'liso', usados.has(id) ? '#ffffff' : MATERIALES[id].medio]) : [])) },
+  { id: 'albanileria', nombre: 'Albañilería', capas: [['portante12', 'Ladrillo portante 12', 'ladrillo', '#ffffff'], ['hueco12', 'Ladrillo hueco 12', 'ladrillo', '#ffdcc6'], ['hueco8', 'Ladrillo hueco 8', 'ladrillo', '#ffeedd'], ['hueco18', 'Ladrillo hueco 18', 'ladrillo', '#e4f0dc']].filter(c => c[0] !== 'hueco18' || ALB.muros.some(m => m.tipo === 'hueco18')).map(c => [...c, 'mamposteria'])
+    .concat([[CTP, TIPOS_CTP, 'contrapisos'], [REV, TIPOS_REV, 'revoques']].flatMap(([d, T, sub]) => d.panos.length ? T.map(([id, nombre]) => [id, nombre, usados.has(id) ? id : 'liso', usados.has(id) ? '#ffffff' : MATERIALES[id].medio, sub]) : [])) },
   { id: 'sanitaria', nombre: 'Instalación sanitaria', capas: [['primaria', 'Cloacal primaria', 'liso', null], ['secundaria', 'Cloacal secundaria', 'liso', null], ['pluvial', 'Pluvial', 'liso', null], ['ventilacion', 'Ventilación y extractores', 'liso', null], ['aire', 'Desagüe aire acond.', 'liso', null], ...(MOSTRAR_ARTEFACTOS ? [['artefactos', 'Artefactos', 'liso', '#f3f4f6']] : []), ['numeros', 'N° de bajada'], ['pases', 'Faltan pases'], ['cruces', 'Cruces con vigas']] },
 ];
 // Subrubros de Albañilería: cada uno con sus capas, su lista en Elementos, su avance y su cómputo
 const SUBRUBROS = [['mamposteria', 'Mampostería'], ['contrapisos', 'Contrapisos'], ['revoques', 'Revoques']];
-const capasDeSub = sub => CAPAS_DEF.find(g => g.id === 'albanileria').capas.map(c => c[0]).filter(id => sub === (NOM_CTP[id] ? 'contrapisos' : NOM_REV[id] ? 'revoques' : 'mamposteria'));
+const capasDeSub = sub => CAPAS_DEF.flatMap(g => g.capas).filter(c => c[4] === sub).map(c => c[0]);
 const CAPA_GRUPO = {}; const CAPA_DEF = {};
 for (const g of CAPAS_DEF) for (const [id, nombre, tex, color] of g.capas) { CAPA_GRUPO[id] = g.id; CAPA_DEF[id] = { id, nombre, tex: tex || null, color: color || (tex ? css('--i-' + id) || '#888888' : null) }; }
 const capaEstado = {};
@@ -3206,14 +3208,21 @@ function aplicarCapas() {
   if (capaEstado.artefactos) matPorc.color.set(capaEstado.artefactos.color);
 }
 function armarCapas() {
+  // Lo que se cierra con la flechita queda cerrado la próxima vez que se entra (en este navegador)
+  const plegados = new Set(leer('capasPlegadas', []));
+  const flecha = (k, nombre) => `<button type="button" class="pliegue" data-pl="${k}" aria-expanded="${!plegados.has(k)}" aria-label="Abrir o cerrar ${nombre}">${plegados.has(k) ? '▸' : '▾'}</button>`, lista = k => `id="cl-${k}"${plegados.has(k) ? ' hidden' : ''}`;
   const p = $('#capas');
   let h = `<div class="capas-cab"><b>Capas</b><button type="button" id="capasPlegar" aria-expanded="true">Ocultar</button></div><div id="capasCuerpo">`;
   for (const g of CAPAS_DEF) {
-    h += `<div class="capa-grupo"><div class="capa-gcab"><button type="button" class="pliegue" data-pl="${g.id}" aria-expanded="true" aria-label="Plegar ${g.nombre}">▾</button>
-      <label><input type="checkbox" data-grupo="${g.id}"> ${g.nombre}</label></div><div class="capa-lista" id="cl-${g.id}">`;
-    for (const [id] of g.capas) {
-      const sub = g.id === 'albanileria' && SUBRUBROS.find(([k]) => capasDeSub(k)[0] === id);
-      if (sub) h += `${sub[0] !== SUBRUBROS[0][0] ? '</div>' : ''}<div><div class="capa-sub"><label><input type="checkbox" data-sub="${sub[0]}"> ${sub[1]}</label></div>`;
+    h += `<div class="capa-grupo"><div class="capa-gcab">${flecha(g.id, g.nombre)}
+      <label><input type="checkbox" data-grupo="${g.id}"> ${g.nombre}</label></div><div class="capa-lista" ${lista(g.id)}>`;
+    let subAbierto = null;
+    for (const [id, , , , sub] of g.capas) {
+      if (sub !== subAbierto && (sub || subAbierto)) {
+        if (subAbierto) h += '</div>';
+        if (sub) { const n = (SUBRUBROS.find(x => x[0] === sub) || [sub, sub])[1]; h += `<div class="capa-sub">${flecha('sub-' + sub, n)}<label><input type="checkbox" data-sub="${sub}"> ${n}</label></div><div class="capa-subl" ${lista('sub-' + sub)}>`; }
+        subAbierto = sub || null;
+      }
       const c = capaEstado[id], conTex = g.id !== 'sanitaria' || id === 'artefactos';
       h += `<div class="capa"><label><input type="checkbox" data-capa="${id}"${c.on ? ' checked' : ''}> <span>${CAPA_DEF[id].nombre}</span></label>` +
         (c.color ? `<button type="button" class="muestra" data-ed="${id}" style="${muestraCSS(id)}" aria-label="Cambiar color o textura de ${CAPA_DEF[id].nombre}" aria-expanded="false"></button>` : '') + `</div>`;
@@ -3222,7 +3231,7 @@ function armarCapas() {
         ${conTex ? `<label>Textura <select data-tex="${id}">${[...(LIENZOS[id] ? [id] : []), 'hormigon', 'ladrillo', 'liso'].map(t => `<option value="${t}"${(c.tex || 'liso') === t ? ' selected' : ''}>${NOM_TEX[t]}</option>`).join('')}</select></label>` : ''}
         <button type="button" class="btn" data-reset="${id}">Restablecer</button></div>`;
     }
-    h += (g.id === 'albanileria' ? '</div>' : '') + `</div></div>`;
+    h += (subAbierto ? '</div>' : '') + `</div></div>`;
   }
   h += `</div>`;
   p.innerHTML = h;
@@ -3237,7 +3246,7 @@ function armarCapas() {
     for (const id of idsDe(cb)) { capaEstado[id].on = cb.checked; const x = p.querySelector(`[data-capa="${id}"]`); if (x) x.checked = cb.checked; }
     cambio();
   });
-  p.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const l = $('#cl-' + b.dataset.pl), abierto = l.hidden; l.hidden = !abierto; b.textContent = abierto ? '▾' : '▸'; b.setAttribute('aria-expanded', abierto); });
+  p.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const l = $('#cl-' + b.dataset.pl), abierto = l.hidden; l.hidden = !abierto; b.textContent = abierto ? '▾' : '▸'; b.setAttribute('aria-expanded', abierto); plegados[abierto ? 'delete' : 'add'](b.dataset.pl); guardar('capasPlegadas', [...plegados]); });
   p.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { const ed = $('#ed-' + b.dataset.ed); ed.hidden = !ed.hidden; b.setAttribute('aria-expanded', !ed.hidden); });
   const refrescarMuestra = id => { const b = p.querySelector(`[data-ed="${id}"]`); if (b) b.style.cssText = muestraCSS(id); };
   p.querySelectorAll('[data-col]').forEach(i => i.oninput = () => { capaEstado[i.dataset.col].color = i.value; refrescarMuestra(i.dataset.col); cambio(); });
