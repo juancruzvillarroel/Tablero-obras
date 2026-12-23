@@ -1,7 +1,8 @@
 // Revoques desde RICH_ALB_REVOQUES (DXF leído con san/parse.js → rev/dxf.json) → revoques.json
 // Cada polilínea es un paño: corre por la cara de los muros, en la capa de su tipo (1.1 a 1.4), en las mismas bandas que el
-// plano de muros. m² = largo dibujado × alto. El alto es el del muro que tiene detrás; sobre una columna, hasta el fondo de
-// losa o viga. Todos los tipos respetan la altura de la mampostería, también la medianera (pedido del 21/12/2026).
+// plano de muros. m² = largo dibujado × alto. El alto va de losa a losa y cubre la cara de las vigas (pedido del 23/12/2026):
+// adentro, hasta el fondo de la losa de arriba del lado del ambiente; afuera, corrido hasta el piso siguiente. Donde no hay
+// losa ni viga arriba (muros sueltos del patio) queda el alto del muro. El 5° sigue en 2,60 m hasta que esté su estructura.
 // Los tramos sin muro ni columna detrás se marcan ("sin": true).
 // Donde la línea cruza una puerta sin cortarse se cuenta solo el dintel; donde está cortada en el vano, el revoque del
 // dintel no está dibujado y no se incluye. Tampoco el recuadro de la escalera.
@@ -24,6 +25,7 @@ const BANDAS = [
   { y0: 60, pisos: [{ id: 'P5', nombre: '5° piso', nivel: 's5', z: Z.s4, hasta: Z.s4 + 2.6, fijo: 2.6, estructura: true }] },
   { y0: 45, pisos: [{ id: 'SM', nombre: 'Sala de máquinas', nivel: 'sSM', z: Z.s5, hasta: Z.sSM }] },
 ];
+const AFUERA = ['revExterior', 'revMedianera'];
 const SIN_MEDIANERA = ['PB', 'P1', 'P2'];
 const r3 = x => Math.round(x * 1000) / 1000, PASO = 0.05, LADO = [0.03, 0.08, 0.13];
 const caja = e => { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; e.v.forEach((q, i) => { const k = i % 3; b[k] = Math.min(b[k], q / 100); b[k + 3] = Math.max(b[k + 3], q / 100); }); return b; };
@@ -42,6 +44,12 @@ function invertida(x, y, z) {
   for (const [a, b, c] of VIG) { const D = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(D) < 1e-9) continue; const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / D, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / D, w = 1 - u - v; if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue; const h = u * a[2] + v * b[2] + w * c[2]; if (h > z + 0.3 && h < z + 1.5 && (m == null || h > m)) m = h; }
   return m;
 }
+// fondo de losa o viga (o solo de losa) sobre un punto, entre dos alturas
+const PIEZAS = tab.elementos.filter(e => ['losa', 'viga', 'columna', 'tabique'].includes(e.t)).map(e => { const L = []; for (let i = 0; i < e.v.length; i += 9) L.push([0, 3, 6].map(o => [e.v[i + o] / 100, e.v[i + o + 1] / 100, e.v[i + o + 2] / 100])); return { t: e.t, c: caja(e), L }; });
+function alturas({ c: q, L }, x, y) { const H = []; if (x < q[0] || x > q[3] || y < q[1] || y > q[4]) return H; for (const [a, b, c] of L) { const D = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(D) < 1e-9) continue; const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / D, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / D, w = 1 - u - v; if (u >= -1e-6 && v >= -1e-6 && w >= -1e-6) H.push(u * a[2] + v * b[2] + w * c[2]); } return H; }
+function techo(x, y, z0, z1, tipos) { let m = Infinity; for (const g of PIEZAS) { if (!tipos.includes(g.t) || g.c[5] <= z0 || g.c[2] >= z1) continue; const H = alturas(g, x, y).filter(h => h > z0 && h < z1); if (H.length) m = Math.min(m, ...H); } return m; }
+// tope de la estructura que sigue hacia arriba desde z sobre alguno de los puntos (sala de máquinas)
+function topeEstructura(pr, z) { for (let antes = -1; antes !== z;) { antes = z; for (const g of PIEZAS) { if (g.c[2] > z + 0.05 || g.c[5] <= z) continue; for (const [x, y] of pr) { const H = alturas(g, x, y); if (H.length && Math.min(...H) <= z + 0.05) z = Math.max(z, ...H); } } } return z; }
 // cara interior de esa viga (el filo dibujado cae adentro del hormigón y la lámina no se vería)
 const cara = (x, y, z) => { for (let q = x - 0.2; q < x; q += 0.005) if (invertida(q, y, z) != null) return q; return x; };
 // Medianera del 3°: mientras no esté dibujada en la planta de 1° a 3°, se toma la del 4°, que coincide (pedido del 22/12/2026)
@@ -78,6 +86,21 @@ for (const B of BANDAS) for (const P of B.pisos) {
         if (sin && Math.abs(x - CONTRAFRENTE) < 0.05 && Math.abs(u[0]) < 0.1) { const h = invertida(x, y, P.z); if (h == null) continue; sin = false; viga = true; z1 = h; }
         const est = sin && !!P.estructura; if (est) sin = false;
         if (z1 == null) { const f = Math.min(...pr.slice(-2).map(q => fondo(...q, P.z + 1.2))); z1 = P.fijo ? P.z + P.fijo : Math.min(f, P.hasta); }
+        // de losa a losa: del lado del ambiente (el que no tiene muro ni columna) se busca la losa de arriba
+        if (!P.fijo && !viga) {
+          const solido = k => LADO.some(o => { const q = [x - u[1] * o * k, y + u[0] * o * k]; return [...muros, ...dinteles].some(m => m.cajas.some(c => en(c, ...q))) || COL.some(c => c[2] < P.z + 1 && c[5] > P.z + 1 && en([c[0], c[1], c[3], c[4]], ...q)); });
+          const lados = [1, -1].filter(k => !solido(k)), D = [0.15, 0.3, 0.5, 0.7], pto = (o, k) => [x - u[1] * o * k, y + u[0] * o * k], hay = lados.length ? lados : [1, -1];
+          // si justo ahí cruza una viga, vale la losa que está al lado (hasta 60 cm a lo largo de la línea)
+          let losa = Infinity;
+          for (const c of [0, 0.3, -0.3, 0.6, -0.6]) { if (isFinite(losa)) break; losa = Math.min(...hay.flatMap(k => D.map(o => { const [qx, qy] = pto(o, k); return techo(qx + u[0] * c, qy + u[1] * c, P.z + 1.2, P.hasta + 0.3, ['losa']); }).filter(isFinite).slice(0, 1))); }
+          const abierto = AFUERA.includes(tipo) && hay.some(k => D.every(o => !isFinite(techo(...pto(o, k), P.z + 1.2, P.hasta + 1.3, ['losa', 'viga']))));
+          // caja de escalera: sin losa al lado, el revoque sigue hasta el piso de arriba si sobre el muro hay viga o más ladrillo
+          const sigue = () => pr.some(q => isFinite(techo(...q, z1 - 0.05, P.hasta + 0.05, ['losa', 'viga']))) || alb.muros.some(m => m.piso === P.id && m.sobreViga && m.z0 > z1 - 0.05 && pr.some(q => m.cajas.some(c => en(c, ...q))));
+          if (tipo === 'revMedianera' && P.id !== 'SM') z1 = P.hasta;
+          else if (abierto) { const t = topeEstructura(pr, z1); z1 = P.id === 'SM' ? t : Math.max(z1, Math.min(P.hasta, t)); }
+          else if (isFinite(losa)) z1 = P.id === 'SM' ? Math.max(z1, losa) : Math.max(z1, Math.min(P.hasta, losa));
+          else if (!AFUERA.includes(tipo) && sigue()) z1 = P.hasta;
+        }
         if (P.id === 'SM') { z0 = repetido(x, y, Math.abs(u[0]) > Math.abs(u[1]), z0); if (z1 - z0 < 0.005) continue; }
         const t = tramos.at(-1), p0 = [a[0] + u[0] * k / n * l, a[1] + u[1] * k / n * l], p1 = [a[0] + u[0] * (k + 1) / n * l, a[1] + u[1] * (k + 1) / n * l];
         if (t && t.i === i && t.k === k - 1 && t.sin === sin && t.viga === viga && t.est === est && Math.abs(t.z1 - z1) < 0.005 && Math.abs(t.z0 - z0) < 0.005) { t.b = p1; t.k = k; } else tramos.push({ i, k, a: p0, b: p1, z0, z1, sin, viga, est });
