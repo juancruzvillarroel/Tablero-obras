@@ -13,6 +13,7 @@
     "alb": "alb/albanileria.json",
     "ctp": "alb/contrapisos.json",
     "rev": "alb/revoques.json",
+    "rvt": "rvt/revestimientos.json",
     "archivos": [
       {
         "rol": "Modelo de estructura",
@@ -59,6 +60,22 @@
         "cargado": "2026-12-22T15:35:23.088Z",
         "tam": 315591,
         "mtime": "2026-12-22T15:30:44.000Z"
+      },
+      {
+        "rol": "Solados y zócalos",
+        "ruta": "04_DOCUMENTACIÓN TÉCNICA/10_REVESTIMIENTOS/01_SOLADOS/RICH_REV_SOLADOS.dwg",
+        "proceso": "sol",
+        "cargado": "2026-12-23T14:12:41.327Z",
+        "tam": 330575,
+        "mtime": "2026-12-22T19:45:50.000Z"
+      },
+      {
+        "rol": "Colocaciones de paredes",
+        "ruta": "04_DOCUMENTACIÓN TÉCNICA/10_REVESTIMIENTOS/02_REVESTIMIENTOS DE PARED/DWG/RICH_REV_PAREDES.dwg",
+        "proceso": "par",
+        "cargado": "2026-12-23T14:12:41.332Z",
+        "tam": 185559,
+        "mtime": "2026-12-23T14:06:19.000Z"
       }
     ]
   },

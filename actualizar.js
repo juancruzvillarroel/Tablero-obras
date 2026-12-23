@@ -33,9 +33,11 @@ const OBRAS = {
       alb: { tipo: 'dwg', copia: 'alb/muros.dwg', dxf: 'alb/muros.dxf', leer: [['alb', 'inspeccion.js']], hecho: ['alb/muros.json'] },
       ctp: { tipo: 'dwg', copia: 'alb/contrapisos.dwg', dxf: 'alb/contrapisos.dxf', leer: [['alb', '../san/parse.js', 'contrapisos.dxf']], hecho: ['alb/dxf.json'] },
       rev: { tipo: 'dwg', copia: 'alb/rev/revoques.dwg', dxf: 'alb/rev/revoques.dxf', leer: [['alb/rev', '../../san/parse.js', 'revoques.dxf']], hecho: ['alb/rev/dxf.json'] },
+      sol: { tipo: 'dwg', copia: 'rvt/sol/solados.dwg', dxf: 'rvt/sol/solados.dxf', leer: [['rvt/sol', '../../san/parse.js', 'solados.dxf']], hecho: ['rvt/sol/dxf.json'] },
+      par: { tipo: 'dwg', copia: 'rvt/par/paredes.dwg', dxf: 'rvt/par/paredes.dxf', leer: [['rvt/par', '../../san/parse.js', 'paredes.dxf']], hecho: ['rvt/par/dxf.json'] },
     },
-    cadena: [['skp', 'extraer-skp.js'], ['skp', 'datos-tablero.js'], ['san', 'pases.js'], ['san', 'armar.js'], ['san', 'arquitectura.js'], ['alb', 'armar-muros2.js'], ['alb', 'separar.js'], ['alb', 'dinteles.js'], ['alb', 'contrapisos.js'], ['alb', 'revoques.js']],
-    salidas: ['skp/skp.json', 'skp/modelo-skp.json', 'skp/tablero-datos.json', 'skp/modelo.skp', 'dxf.json', 'modelo.json', 'san/dxf.json', 'san/pases.json', 'san/sanitaria.json', 'alb/muros.dxf', 'alb/muros.json', 'alb/albanileria.json', 'alb/contrapisos.dxf', 'alb/dxf.json', 'alb/contrapisos.json', 'alb/rev/revoques.dxf', 'alb/rev/dxf.json', 'alb/revoques.json'],
+    cadena: [['skp', 'extraer-skp.js'], ['skp', 'datos-tablero.js'], ['san', 'pases.js'], ['san', 'armar.js'], ['san', 'arquitectura.js'], ['alb', 'armar-muros2.js'], ['alb', 'separar.js'], ['alb', 'dinteles.js'], ['alb', 'contrapisos.js'], ['alb', 'revoques.js'], ['rvt', 'revestimientos.js']],
+    salidas: ['skp/skp.json', 'skp/modelo-skp.json', 'skp/tablero-datos.json', 'skp/modelo.skp', 'dxf.json', 'modelo.json', 'san/dxf.json', 'san/pases.json', 'san/sanitaria.json', 'alb/muros.dxf', 'alb/muros.json', 'alb/albanileria.json', 'alb/contrapisos.dxf', 'alb/dxf.json', 'alb/contrapisos.json', 'alb/rev/revoques.dxf', 'alb/rev/dxf.json', 'alb/revoques.json', 'rvt/sol/solados.dxf', 'rvt/sol/dxf.json', 'rvt/par/paredes.dxf', 'rvt/par/dxf.json', 'rvt/revestimientos.json'],
   },
   habana: {
     procesos: {
@@ -359,9 +361,9 @@ async function cargarUnaVez(id, indice, avisar, op) {
 // y el plano del ingeniero de Argerich lo usan la estructura y la instalación, así que esos se reemplazan agregando
 // otro del mismo tipo. Agregar toma un archivo de la carpeta de la obra: si es de un tipo que la obra ya sabe leer,
 // lo carga (y reemplaza al anterior de ese tipo); si no, queda en la lista como pendiente de procesar.
-const ROLES = id => ({ arq: 'Planta de arquitectura', skp: 'Modelo de estructura', es: id === 'habana' || id === 'condarco' ? 'Plano de estructura y pases en losa' : 'Plano de estructura del ingeniero', san: 'Instalación sanitaria', alb: 'Albañilería', ctp: 'Contrapisos', rev: 'Revoques' });
+const ROLES = id => ({ arq: 'Planta de arquitectura', skp: 'Modelo de estructura', es: id === 'habana' || id === 'condarco' ? 'Plano de estructura y pases en losa' : 'Plano de estructura del ingeniero', san: 'Instalación sanitaria', alb: 'Albañilería', ctp: 'Contrapisos', rev: 'Revoques', sol: 'Solados y zócalos', par: 'Colocaciones de paredes' });
 // Qué dato de la obra sale de cada archivo (se apaga al quitarlo y se vuelve a prender al agregarlo)
-const DATOS = { argerich: { san: ['san', 'san/sanitaria.json'], alb: ['alb', 'alb/albanileria.json'], ctp: ['ctp', 'alb/contrapisos.json'], rev: ['rev', 'alb/revoques.json'] }, habana: { es: ['san', 'hab/sanitaria.json'] }, libertador: { alb: ['alb', 'lib/alb/albanileria.json'], san: ['san', 'lib/san/sanitaria.json'] }, condarco: { san: ['san', 'cdc/san/sanitaria.json'] } };
+const DATOS = { argerich: { san: ['san', 'san/sanitaria.json'], alb: ['alb', 'alb/albanileria.json'], ctp: ['ctp', 'alb/contrapisos.json'], rev: ['rev', 'alb/revoques.json'], sol: ['rvt', 'rvt/revestimientos.json'], par: ['rvt', 'rvt/revestimientos.json'] }, habana: { es: ['san', 'hab/sanitaria.json'] }, libertador: { alb: ['alb', 'lib/alb/albanileria.json'], san: ['san', 'lib/san/sanitaria.json'] }, condarco: { san: ['san', 'cdc/san/sanitaria.json'] } };
 function motivoNoQuitar(id, a) {
   if (a.pendiente) return null;
   if (a.proceso === 'skp') return 'Es el modelo base de la obra. Para cambiarlo, agregá otro SketchUp como "Modelo de estructura" y reemplaza a este.';
