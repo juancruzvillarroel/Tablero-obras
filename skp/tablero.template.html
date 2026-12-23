@@ -921,7 +921,11 @@ const capaEstado = {};
 { const g = leer('capas', {});
   // Quien ya había tocado las capas tiene guardados los colores planos de antes: pasan al material nuevo
   for (const [id, , antes] of [...TIPOS_CTP, ...TIPOS_REV]) if (g[id] && g[id].tex === 'liso' && g[id].color === antes) { delete g[id].tex; delete g[id].color; }
-  for (const id of Object.keys(CAPA_DEF)) capaEstado[id] = { on: true, tex: CAPA_DEF[id].tex, color: CAPA_DEF[id].color, ...(g[id] || {}) }; }
+  for (const id of Object.keys(CAPA_DEF)) capaEstado[id] = { on: true, tex: CAPA_DEF[id].tex, color: CAPA_DEF[id].color, ...(g[id] || {}) };
+  // Al entrar arrancan prendidas solo Estructura y Mampostería, sin importar cómo quedó la vez anterior (pedido del
+  // 23/12/2026). De lo guardado se usan solo el color y la textura.
+  const alEntrar = new Set([...CAPAS_DEF.find(x => x.id === 'estructura').capas.map(c => c[0]), ...capasDeSub('mamposteria')]);
+  for (const id of Object.keys(capaEstado)) capaEstado[id].on = alEntrar.has(id); }
 const guardarCapas = () => guardar('capas', capaEstado);
 const capaOn = id => capaEstado[id] ? capaEstado[id].on : true;
 // Aplica color y textura de una capa a un material (con texturas solo en el modo Capas y si la pieza tiene coordenadas)
@@ -1740,11 +1744,15 @@ function refrescarAlbanileria() {
   if (subAlb === 'revoques') refrescarPanos('rev', 'Revoques', TIPOS_REV, (L, suma) => { const sin = L.reduce((a, c) => a + c.sin, 0), est = L.reduce((a, c) => a + (c.est || 0), 0); return `<p class="nota">Largo dibujado × alto de losa a losa, incluida la cara de las vigas: adentro, hasta el fondo de la losa de arriba; afuera, de corrido hasta el piso siguiente.${PROY.id === 'argerich' ? ' El 5° va a 2,60 m hasta que esté su estructura.' : ''} Donde la línea cruza una puerta se cuenta solo el dintel; donde está cortada, el revoque del dintel no está incluido.${PROY.id === 'argerich' ? ' En las aberturas del contrafrente se cuenta solo la viga invertida, hasta su tope: el resto es carpintería. La medianera no se revoca en planta baja, 1° y 2° piso, porque hay vecinos. El de sala de máquinas empieza donde termina el del 5°.' : ''}${est > 0.5 ? ` ${fmt(est, 0)} m² van sobre estructura que todavía no está cargada en el modelo.` : ''}</p>${sin > 0.5 ? `<div class="comparar"><span class="dif">${fmt(sin, 0)} m² no tienen muro ni columna detrás en los planos de hoy (en rojo en el modelo): revisar el plano de revoques.</span></div>` : ''}`; });
   else if (subAlb === 'contrapisos') refrescarPanos('ctp', 'Contrapisos', TIPOS_CTP, () => `<p class="nota">Superficie de cada paño dibujado en el plano. Espesor a definir según cada caso: todavía no se calculan m³.${(CTP.avisos || []).map(a => ' ' + esc(a)).join('')}</p>`); else refrescarMamposteria();
 }
+// Lo que está destildado en Capas no suma: se avisa, con un botón para prenderlo, así no parece que falte cargarlo
+const subApagado = sub => { const c = capasDeSub(sub); return c.length > 0 && !c.some(capaOn); };
+const avisoApagado = (nombre, casilla) => `<section class="aviso"><span><b>${nombre}</b> está destildado en Capas: no se ve en el modelo ni suma.</span><button class="btn prim" type="button" data-prender="${casilla}">Prender</button></section>`;
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-prender]'); if (!b) return; const [k, v] = b.dataset.prender.split(':'), cb = $(`#capas [data-${k}="${v}"]`); if (cb && !cb.checked) cb.click(); });
 // Botones de los subrubros de un rubro, con el total a la vista de cada uno, y el lugar donde va el elegido
 function botonesSub(grupo, nombre, elegido, tot, cuerpo, alElegir) {
   for (const [k, x] of Object.entries(PANOS)) if (x.grupo === grupo) tot[x.rubro] = x.d.panos.length ? x.d.panos.filter(cuentaPano(k)).reduce((a, c) => a + c.sup * fSan(SANP[k + ':' + c.id]), 0) : null;
   const p = $('#p-' + grupo);
-  p.innerHTML = `<div class="subrubros" role="group" aria-label="Subrubros de ${nombre}">${SUBRUBROS.filter(x => x[2] === grupo).map(([id, n, , un]) => `<button type="button" data-subalb="${id}" aria-pressed="${id === elegido}">${n}<span>${tot[id] == null ? '–' : fmt(tot[id], 0) + ' ' + un}</span></button>`).join('')}</div><div id="${cuerpo}" class="sub-cuerpo"></div>`;
+  p.innerHTML = `<div class="subrubros" role="group" aria-label="Subrubros de ${nombre}">${SUBRUBROS.filter(x => x[2] === grupo).map(([id, n, , un]) => `<button type="button" data-subalb="${id}" aria-pressed="${id === elegido}">${n}<span>${tot[id] == null ? '–' : subApagado(id) ? 'apagado' : fmt(tot[id], 0) + ' ' + un}</span></button>`).join('')}</div>${subApagado(elegido) ? avisoApagado(SUBRUBROS.find(x => x[0] === elegido)[1], 'sub:' + elegido) : ''}<div id="${cuerpo}" class="sub-cuerpo"></div>`;
   p.querySelectorAll('[data-subalb]').forEach(b => b.onclick = () => alElegir(b.dataset.subalb));
 }
 // Pestaña Revestimientos
@@ -3203,7 +3211,7 @@ function refrescarSanitaria() {
   const losas = [...new Set(P.map(q => q.losa))];
   const met = {}; Object.values(SANP).filter(s => s.k === 'tramo' && cuentaSan(s)).forEach(s => { const t = s.o, k = t.sis + '|' + Math.round(t.d * 1000); met[k] = (met[k] || 0) + t.largo * fSan(s); });
   const totM = Object.values(met).reduce((a, b) => a + b, 0);
-  let h = `<section><h2>Resumen <small>cloacal y pluvial · ${esc(archivoDe('san') || archivoDe('es') || 'CAD de instalaciones')}${marcaVisible()}</small></h2>
+  let h = (['primaria', 'secundaria', 'pluvial', 'ventilacion', 'aire'].some(capaOn) ? '' : avisoApagado('Instalación sanitaria', 'grupo:sanitaria')) + `<section><h2>Resumen <small>cloacal y pluvial · ${esc(archivoDe('san') || archivoDe('es') || 'CAD de instalaciones')}${marcaVisible()}</small></h2>
     <div class="medidas" style="grid-template-columns:repeat(4,minmax(0,1fr))">
       <div><span>Cañería</span><b>${fmt(totM, 0)} m</b></div>
       <div><span>Pases OK</span><b>${P.length - faltan.length}/${P.length}</b></div>
