@@ -40,7 +40,14 @@ function parsear(hoja, tipo) {
 
 const elementos = {};
 const agregar = (clave, datos, tris) => { (elementos[clave] ||= { ...datos, tris: [] }).tris.push(...tris); };
-const avisos = [], sueltas = [];
+const avisos = [], sueltas = [], sinNombre = new Set();
+// Losa de un grupo de primer nivel por su nombre (undefined: no es un grupo de losa)
+function nivelDeGrupo(g) {
+  if (GRUPO[g]) return GRUPO[g];
+  const m = /^\d+_S(?:OBRE)?\s+(\d+)°$/.exec(g); if (m && NIVELES.some(n => n.id === 's' + m[1])) return 's' + m[1];
+  if (/^\d+_S(?:OBRE)?\s+SM$/.test(g)) return 'sSM';
+  return undefined;
+}
 for (const m of s.mallas) {
   if (!m.tris.length) continue;
   const r = m.ruta, b = caja(m.tris), zTop = b[2][1];
@@ -58,27 +65,40 @@ for (const m of s.mallas) {
     else agregar(`base|${r[1]}|${r[2]}`, { nivel: 'base', ...parsear(r[2], 'viga'), tipo: 'viga_fundacion' }, m.tris);
     continue;
   }
-  let nivel = GRUPO[r[0]], cat, hoja, prof = 1;
-  if (r[0] === '02_SOBRE PLANTA TIPO 1° a 4°') { prof = 2; nivel = r[1] === 'S1°' ? 's1' : null; }
+  // La losa sale del nombre del grupo: "01_SOBRE PLANTA BAJA", "02_S 1°" … "09_S 8°", "10_S SM" (modelo del 28/12, un grupo
+  // por losa, con la planta tipo copiada en "S1°" adentro de cada uno) o los nombres de antes ("03_SOBRE 5°"…). En el
+  // modelo viejo los pisos 1° a 4° eran copias juntas en "02_SOBRE PLANTA TIPO 1° a 4°": ahí la losa sale de la altura.
+  let nivel = nivelDeGrupo(r[0]);
+  if (r[0] === '02_SOBRE PLANTA TIPO 1° a 4°') nivel = null;
   if (nivel === undefined) continue;                                      // referencias del CAD y piezas sueltas
-  cat = r[prof]; hoja = r[prof + 1];
-  // Geometría suelta directo adentro de una categoría (sin pieza con nombre): en el modelo del 14/12 hay una cara
-  // sola de 1 cm dentro de VIGAS de PB. Si no llega a ser un sólido (menos de 12 triángulos: una cara o dos) es un
-  // resto del modelado y no se cuenta; si es un sólido, va como pieza "Sin nombre" para que se vea y se corrija.
-  if (CAT[cat] && !hoja) {
-    if (m.tris.length < 12) { sueltas.push(r.join(' > ') + ' (' + m.tris.length + ' triángulos)'); continue; }
-    hoja = 'Sin nombre';
-  }
-  if (!CAT[cat]) {
-    // Pieza suelta dentro del nivel (Componente#19 de la sala de máquinas): escalera si está inclinada.
-    hoja = r[prof]; cat = 'SUELTO';
-  }
   if (!nivel) nivel = nivelPorZ(zTop);
-  let p;
-  if (cat === 'SUELTO') p = { nombre: 'Esc', seccion: '', tipo: 'escalera' };
-  else p = parsear(hoja, CAT[cat]);
-  agregar(`${nivel}|${cat}|${hoja}|${cat === 'SUELTO' ? '' : ''}`, { nivel, ...p }, m.tris);
+  // El elemento: la pieza con nombre que está dentro de COLUMNAS, VIGAS o LOSAS, en cualquier profundidad
+  const k = r.findIndex(x => CAT[x]);
+  if (k >= 0) {
+    let hoja = r[k + 1];
+    // Geometría suelta directo adentro de una categoría (sin pieza con nombre): en el modelo del 14/12 hay una cara
+    // sola de 1 cm dentro de VIGAS de PB. Si no llega a ser un sólido (menos de 12 triángulos: una cara o dos) es un
+    // resto del modelado y no se cuenta; si es un sólido, va como pieza "Sin nombre" para que se vea y se corrija.
+    if (!hoja) { if (m.tris.length < 12) { sueltas.push(r.join(' > ') + ' (' + m.tris.length + ' triángulos)'); continue; } hoja = 'Sin nombre'; }
+    agregar(`${nivel}|${r[k]}|${hoja}`, { nivel, ...parsear(hoja, CAT[r[k]]) }, m.tris);
+    continue;
+  }
+  // Piezas fuera de COLUMNAS, VIGAS y LOSAS (componentes sin nombre de elemento):
+  // - tramos y descansos de escalera (el grupo ESCALERA de PB y los componentes escalonados de cada piso): van con la
+  //   losa de su grupo y se numeran de abajo hacia arriba;
+  // - el resto (piezas de 0,40 × 0,10 m, una faja de 7,77 m en el 6°, el tabique de la sala de máquinas): se cuentan
+  //   según su forma (tabique o losa) con el número del componente, y se avisan para nombrarlas en el SketchUp.
+  const dx = b[0][1] - b[0][0], dy = b[1][1] - b[1][0], dz = b[2][1] - b[2][0], comp = r[r.length - 1];
+  const esEscalera = r.includes('ESCALERA') || (m.tris.length >= 60 && dz > 1 && Math.max(dx, dy) > 2.5);
+  if (esEscalera) { agregar(`${nivel}|ESC|${r.slice(1).join('>')}|${b[2][0].toFixed(2)}`, { nivel, nombre: 'Esc', seccion: '', tipo: 'escalera', zEsc: b[2][0], descanso: dz < 0.4 }, m.tris); continue; }
+  const tipo = dz <= 0.3 ? 'losa' : Math.min(dx, dy) <= 0.3 ? 'tabique' : 'columna';
+  const nombre = (tipo === 'losa' ? 'Losa' : tipo === 'tabique' ? 'Tabique' : 'Pieza') + ' sin nombre ' + comp.replace(/^(Componente|Grupo)/, '');
+  sinNombre.add(`${NIVELES.find(n => n.id === nivel).nombre}: ${comp} (${tipo}, ${dx.toFixed(2)} × ${dy.toFixed(2)} × ${dz.toFixed(2)} m)`);
+  agregar(`${nivel}|SUELTO|${comp}`, { nivel, nombre, seccion: '', tipo }, m.tris);
 }
+// Escaleras de cada losa, de abajo hacia arriba: Esc tramo 1, 2… (los descansos, Esc descanso)
+{ const porNivel = {}; for (const e of Object.values(elementos)) if (e.tipo === 'escalera' && e.zEsc != null) (porNivel[e.nivel] ||= []).push(e);
+  for (const L of Object.values(porNivel)) { let n = 0, d = 0; for (const e of L.sort((a, b) => a.zEsc - b.zEsc)) e.nombre = e.descanso ? 'Esc descanso' + (L.filter(x => x.descanso).length > 1 ? ' ' + (++d) : '') : 'Esc tramo ' + (++n); } }
 
 // Piezas con el mismo nombre en el mismo nivel pero separadas (T1a son cuatro tabiques cortos): cada una aparte.
 const lista = [];
@@ -147,6 +167,7 @@ const out = {
 };
 fs.writeFileSync('tablero-datos.json', JSON.stringify(out));
 if (sueltas.length) console.log('caras sueltas que no se cuentan:', sueltas.join(' | '));
+if (sinNombre.size) console.log('piezas sin nombre de elemento (se cuentan; conviene nombrarlas en el SketchUp):\n  ' + [...sinNombre].join('\n  '));
 const res = {}; els.forEach(e => { const k = e.l.padEnd(4) + ' ' + e.t; res[k] ||= [0, 0]; res[k][0]++; res[k][1] += e.vol; });
 Object.keys(res).sort((a, b) => ORDEN.indexOf(a.split(' ')[0]) - ORDEN.indexOf(b.split(' ')[0])).forEach(k => console.log(k.padEnd(22), String(res[k][0]).padStart(3), res[k][1].toFixed(2)));
 console.log(els.length, 'elementos', els.reduce((a, e) => a + e.vol, 0).toFixed(1), 'm³', (fs.statSync('tablero-datos.json').size / 1024).toFixed(0) + ' KB');
