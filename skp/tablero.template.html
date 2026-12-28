@@ -3009,29 +3009,39 @@ ctrl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.PAN };
 
 // --- Pases: agujeros reales en la losa con la medida de la lámina del ingeniero ---
 // Se rehace la losa: contorno de su cara superior + agujeros, y se extruye con su espesor.
+// El contorno se arma con las aristas de borde de la cara superior, orientadas (la cara queda a la izquierda): así una
+// esquina donde el borde se toca a sí mismo (L5 de los pisos tipo de Habana) se resuelve bien. Antes se seguían
+// vértices y en esa esquina se tomaba el camino equivocado: la losa salía deformada. Devuelve lazos con signo: los de
+// área positiva son contornos de una pieza y los de área negativa, huecos.
 function contornos(v) {
-  let zmax = -1e9; for (let i = 2; i < v.length; i += 3) zmax = Math.max(zmax, v[i]);
-  let zmin = 1e9; for (let i = 2; i < v.length; i += 3) zmin = Math.min(zmin, v[i]);
-  const cuenta = new Map(), arista = (a, b) => a < b ? a + '|' + b : b + '|' + a;
-  let areaTop = 0;
+  let zmax = -1e9, zmin = 1e9; for (let i = 2; i < v.length; i += 3) { zmax = Math.max(zmax, v[i]); zmin = Math.min(zmin, v[i]); }
+  const pto = new Map(), dir = new Set(); let areaTop = 0;
   for (let i = 0; i < v.length; i += 9) {
     if (Math.abs(v[i + 2] - zmax) > 1 || Math.abs(v[i + 5] - zmax) > 1 || Math.abs(v[i + 8] - zmax) > 1) continue;
-    const k = [0, 3, 6].map(o => v[i + o] + ',' + v[i + o + 1]);
-    areaTop += Math.abs((v[i + 3] - v[i]) * (v[i + 7] - v[i + 1]) - (v[i + 6] - v[i]) * (v[i + 4] - v[i + 1])) / 2;
-    for (const [a, b] of [[k[0], k[1]], [k[1], k[2]], [k[2], k[0]]]) { const kk = arista(a, b); cuenta.set(kk, (cuenta.get(kk) || 0) + 1); }
+    let k = [0, 3, 6].map(o => { const key = v[i + o] + ',' + v[i + o + 1]; pto.set(key, [v[i + o] / 100, v[i + o + 1] / 100]); return key; });
+    const s = (v[i + 3] - v[i]) * (v[i + 7] - v[i + 1]) - (v[i + 6] - v[i]) * (v[i + 4] - v[i + 1]);
+    if (Math.abs(s) < 1e-9) continue;
+    if (s < 0) k = [k[0], k[2], k[1]];
+    areaTop += Math.abs(s) / 2;
+    for (const [a, b] of [[k[0], k[1]], [k[1], k[2]], [k[2], k[0]]]) dir.add(a + '>' + b);
   }
-  const vec = new Map();
-  for (const [kk, n] of cuenta) if (n === 1) { const [a, b] = kk.split('|'); (vec.get(a) || vec.set(a, []).get(a)).push(b); (vec.get(b) || vec.set(b, []).get(b)).push(a); }
-  const lazos = [], visto = new Set();
-  for (const ini of vec.keys()) {
-    if (visto.has(ini)) continue;
-    const lazo = [ini]; visto.add(ini); let prev = null, cur = ini;
-    for (let guard = 0; guard < 5000; guard++) {
-      const sig = (vec.get(cur) || []).find(n => n !== prev && (!visto.has(n) || (n === ini && lazo.length > 2)));
-      if (!sig || sig === ini) break;
-      lazo.push(sig); visto.add(sig); prev = cur; cur = sig;
+  // aristas de borde: las que no tienen su opuesta (adentro de la cara cada arista aparece en los dos sentidos)
+  const sale = new Map();
+  for (const e of dir) { const [a, b] = e.split('>'); if (!dir.has(b + '>' + a)) (sale.get(a) || sale.set(a, []).get(a)).push(b); }
+  const usada = new Set(), lazos = [];
+  const ang = (o, p) => Math.atan2(pto.get(p)[1] - pto.get(o)[1], pto.get(p)[0] - pto.get(o)[0]);
+  for (const [a0, Ls] of sale) for (const b0 of Ls) {
+    if (usada.has(a0 + '>' + b0)) continue;
+    const lazo = [a0]; usada.add(a0 + '>' + b0); let prev = a0, cur = b0;
+    for (let g = 0; g < 20000 && cur !== a0; g++) {
+      lazo.push(cur);
+      const op = (sale.get(cur) || []).filter(n => !usada.has(cur + '>' + n)); if (!op.length) break;
+      // en una esquina con varias salidas: la que gira más a la derecha desde la arista de llegada (la cara queda a la izquierda)
+      const vuelta = ang(cur, prev); let sig = op[0], mejor = Infinity;
+      for (const n of op) { let d = vuelta - ang(cur, n); while (d <= 1e-9) d += 2 * Math.PI; if (d < mejor) { mejor = d; sig = n; } }
+      usada.add(cur + '>' + sig); prev = cur; cur = sig;
     }
-    if (lazo.length >= 3) lazos.push(lazo.map(s => s.split(',').map(Number).map(c => c / 100)));
+    if (cur === a0 && lazo.length >= 3) lazos.push(lazo.map(k => pto.get(k)));
   }
   return { lazos, zmax: zmax / 100, zmin: zmin / 100, areaTop: areaTop / 1e4 };
 }
@@ -3041,13 +3051,18 @@ const pasesPorLosa = {}; SAN.pasesIng.forEach(p => (pasesPorLosa[p.losa] ||= [])
 let agujeros = 0;
 for (const e of EL.filter(e => e.t === 'losa' && pasesPorLosa[e.l])) {
   const c = contornos(e.v); if (!c.lazos.length) continue;
-  const lazos = c.lazos.sort((a, b) => Math.abs(areaPol(b)) - Math.abs(areaPol(a)));
-  const ext = lazos[0], internos = lazos.slice(1);
+  // Controles: el contorno tiene que dar el área de la cara de arriba (1 %) y la losa extruida, su volumen (5 %; una
+  // losa con partes a distintas alturas, como L3 del 8° de Habana, no es una placa). Si no, queda como en el modelo.
+  const netaLazos = c.lazos.reduce((s, l) => s + areaPol(l), 0);
+  if (Math.abs(netaLazos - c.areaTop) > 0.01 * c.areaTop) continue;
+  const vref = e.volBruto ?? e.vol; if (vref > 0 && Math.abs(c.areaTop * (c.zmax - c.zmin) - vref) > 0.05 * vref) continue;
+  const piezas = c.lazos.filter(l => areaPol(l) > 0).sort((a, b) => areaPol(b) - areaPol(a)), internos = c.lazos.filter(l => areaPol(l) < 0);
+  const ext = piezas[0];
   const rects = [];
   // Un pase dibujado contra una viga o un tabique suele pisarlos 1 a 3 cm por tolerancia del dibujo: se recorta
   // hasta 6 cm por lado para que el agujero quede dentro de la losa (se elige el recorte que deja más superficie).
   const entra = q => { const pts = [[q.x0, q.y0], [q.x1, q.y0], [q.x1, q.y1], [q.x0, q.y1], [(q.x0 + q.x1) / 2, q.y0], [(q.x0 + q.x1) / 2, q.y1], [q.x0, (q.y0 + q.y1) / 2], [q.x1, (q.y0 + q.y1) / 2]];
-    return pts.every(([x, y]) => dentroPol(x, y, ext)) && !internos.some(l => pts.some(([x, y]) => dentroPol(x, y, l))); };
+    return piezas.some(P => pts.every(([x, y]) => dentroPol(x, y, P))) && !internos.some(l => pts.some(([x, y]) => dentroPol(x, y, l))); };
   const PASOS = [0, 0.02, 0.04, 0.06];
   for (const p of pasesPorLosa[e.l]) {
     let mejor = null;
@@ -3062,14 +3077,16 @@ for (const e of EL.filter(e => e.t === 'losa' && pasesPorLosa[e.l])) {
   }
   if (!rects.length) continue;
   const aV = ([x, y]) => new THREE.Vector2(x - OX, y - OY);
-  const forma = new THREE.Shape((areaPol(ext) < 0 ? ext.slice().reverse() : ext).map(aV));
-  for (const l of internos) forma.holes.push(new THREE.Path((areaPol(l) > 0 ? l.slice().reverse() : l).map(aV)));
-  for (const p of rects) forma.holes.push(new THREE.Path([[p.x0, p.y0], [p.x0, p.y1], [p.x1, p.y1], [p.x1, p.y0]].map(aV)));
-  const geo = new THREE.ExtrudeGeometry(forma, { depth: c.zmax - c.zmin, bevelEnabled: false });
+  const formas = piezas.map(P => {
+    const forma = new THREE.Shape(P.map(aV));
+    for (const l of internos) if (dentroPol(l[0][0], l[0][1], P)) forma.holes.push(new THREE.Path(l.slice().reverse().map(aV)));
+    for (const p of rects) if (dentroPol((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, P)) forma.holes.push(new THREE.Path([[p.x0, p.y0], [p.x0, p.y1], [p.x1, p.y1], [p.x1, p.y0]].map(aV)));
+    return forma;
+  });
+  const geo = new THREE.ExtrudeGeometry(formas, { depth: c.zmax - c.zmin, bevelEnabled: false });
   geo.rotateX(-Math.PI / 2); geo.translate(0, c.zmin, 0);
   // Control: el área nueva tiene que dar la original menos los agujeros; si no, se deja la losa como estaba.
   const areaHuecos = rects.reduce((a, p) => a + (p.x1 - p.x0) * (p.y1 - p.y0), 0);
-  if (Math.abs(Math.abs(areaPol(ext)) - internos.reduce((a, l) => a + Math.abs(areaPol(l)), 0) - c.areaTop) > 0.05 * c.areaTop) continue;
   e.malla.geometry.dispose(); e.malla.geometry = uvMundo(geo);
   e.malla.children[0].geometry = new THREE.EdgesGeometry(geo, 25);
   e.agujeros = rects.length; e.areaHuecos = areaHuecos; agujeros += rects.length;
